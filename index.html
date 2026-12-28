@@ -1,1395 +1,572 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Playford's Bulk Run — Northern Adelaide Delivery App</title>
-  <!-- Load Inter font for clear mobile typography -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- Load Tailwind CSS via CDN -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Playford’s Bulk Run — Local Delivery</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-          },
-          colors: {
-            surface: '#f7f5f0',
-            navy: '#0F172A',
-            burnt: '#EA580C',
-          },
-        },
-      },
-    };
-  </script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    body {
-      background-color: #f7f5f0;
-      color: #0F172A;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(15, 23, 42, 0.16);
-      border-radius: 9999px;
-    }
+    body { background: #F8F7F4; color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .navy-bg { background: #141E30; }
+    .orange-bg { background: #EA580C; }
+    .orange-text { color: #EA580C; }
+    #map { height: 220px; width: 100%; border-radius: 14px; z-index: 1; }
+    .card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 18px; }
+    .tap-card.selected { border-color: #141E30; background: #F1F5F9; box-shadow: 0 0 0 1px #141E30; }
   </style>
 </head>
-<body class="bg-[#f7f5f0] text-[#0F172A] min-h-screen pb-12 selection:bg-[#0F172A] selection:text-white">
-  <!-- Hidden file input for selecting logo from device gallery -->
-  <input id="logo-file-input" type="file" accept="image/*" class="hidden" />
+<body class="min-h-screen pb-16">
 
-  <!-- Main mobile-first application mount point -->
-  <div id="app" class="min-h-screen"></div>
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+          <img id="headerLogo" alt="Playford's Bulk Run" class="w-full h-full object-contain hidden" />
+          <span id="logoFallback" class="text-[11px] font-black tracking-tight text-slate-900">PBR</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-extrabold leading-tight truncate text-slate-900">
+            Playford’s <span class="orange-text">Bulk Run</span>
+          </h1>
+          <p class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase truncate">Northern Adelaide • SA</p>
+        </div>
+      </div>
+      <div id="statusBadge" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+        ● Open
+      </div>
+    </div>
+  </header>
 
-  <!-- Non-blocking notification toast container -->
-  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+  <main class="max-w-lg mx-auto px-4 pt-5">
+
+    <!-- CUSTOMER BOOKING VIEW -->
+    <section id="bookView" class="space-y-4">
+      <div>
+        <h2 class="text-3xl font-black tracking-tight text-slate-900">Book a drop</h2>
+        <p class="text-sm text-slate-600 mt-1">Enter pickup and drop-off to calculate your road distance and price automatically.</p>
+      </div>
+
+      <!-- Policy banners -->
+      <div class="space-y-2">
+        <div class="px-3.5 py-2.5 rounded-xl bg-lime-100 border border-lime-300 text-lime-950 text-xs font-semibold">
+          Zero Commission • $0 Wait-Time Fees on Scheduled Pickups
+        </div>
+        <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold">
+          Pay at Pickup: All deliveries are paid upfront when collected.
+        </div>
+        <div id="fullWarning" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs font-semibold">
+          Currently full — next run opens shortly. You can still send a booking request below.
+        </div>
+      </div>
+
+      <!-- Step 1: Addresses + Live Map -->
+      <div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Route & Distance</span>
+          <span id="distancePill" class="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full">Enter addresses</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Pickup address</label>
+          <input id="pickupInput" type="text" placeholder="e.g. 12 Main North Rd, Smithfield SA"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Drop-off address</label>
+          <input id="dropoffInput" type="text" placeholder="e.g. 4 Peachey Rd, Munno Para West SA"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+        </div>
+
+        <button id="calcRouteBtn" type="button"
+          class="w-full py-2.5 rounded-xl navy-bg text-white text-sm font-bold active:scale-[0.99] transition">
+          Calculate Distance & Price
+        </button>
+
+        <p id="routeStatus" class="text-xs text-slate-500 hidden"></p>
+
+        <div id="mapWrap" class="pt-1">
+          <div id="map"></div>
+        </div>
+
+        <!-- Zone indicator / manual fallback -->
+        <div class="pt-1">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Distance Zone (auto-selected, or tap manually)</p>
+          <div class="grid grid-cols-2 gap-2" id="zoneGrid">
+            <button type="button" data-zone="green" class="tap-card selected text-left p-2.5 rounded-xl border border-slate-200 transition">
+              <div class="text-xs font-bold text-slate-900">Green • 0–5 km</div>
+              <div class="text-[11px] text-slate-500">Base price</div>
+            </button>
+            <button type="button" data-zone="yellow" class="tap-card text-left p-2.5 rounded-xl border border-slate-200 transition">
+              <div class="text-xs font-bold text-slate-900">Yellow • 5–8 km</div>
+              <div class="text-[11px] text-slate-500">+$3.00 / drop</div>
+            </button>
+            <button type="button" data-zone="red" class="tap-card text-left p-2.5 rounded-xl border border-slate-200 transition">
+              <div class="text-xs font-bold text-slate-900">Red • 8–12 km</div>
+              <div class="text-[11px] text-slate-500">+$6.00 / drop</div>
+            </button>
+            <button type="button" data-zone="rural" class="tap-card text-left p-2.5 rounded-xl border border-slate-200 transition">
+              <div class="text-xs font-bold text-slate-900">Rural • 12+ km</div>
+              <div class="text-[11px] text-slate-500">+$9.00 / drop</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Items & Drops -->
+      <div class="card p-4 space-y-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">2. What are you sending?</span>
+
+        <div class="space-y-2" id="itemList">
+          <button type="button" data-item="standard" class="tap-card selected w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 text-left">
+            <div>
+              <div class="text-sm font-bold text-slate-900">Standard parcel / bag</div>
+              <div class="text-xs text-slate-500">Under 15 kg, one-trip carry</div>
+            </div>
+            <span class="text-xs font-bold text-emerald-700">Included</span>
+          </button>
+          <button type="button" data-item="heavy" class="tap-card w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 text-left">
+            <div>
+              <div class="text-sm font-bold text-slate-900">Heavy pet food / feed sack</div>
+              <div class="text-xs text-slate-500">15–20 kg+ per bag</div>
+            </div>
+            <span class="text-xs font-bold text-slate-700">+$4.00</span>
+          </button>
+          <button type="button" data-item="bulky" class="tap-card w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 text-left">
+            <div>
+              <div class="text-sm font-bold text-slate-900">Bulky / trade item</div>
+              <div class="text-xs text-slate-500">Battery, 20L drum, rotors, two-hand carry</div>
+            </div>
+            <span class="text-xs font-bold text-slate-700">+$7.00</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <span class="text-sm font-bold text-slate-800">Number of drops</span>
+          <div class="flex items-center gap-3">
+            <button id="dropsMinus" type="button" class="w-9 h-9 rounded-lg border border-slate-300 font-bold text-lg">-</button>
+            <span id="dropsCount" class="w-5 text-center font-extrabold text-base">1</span>
+            <button id="dropsPlus" type="button" class="w-9 h-9 rounded-lg border border-slate-300 font-bold text-lg">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Your Details -->
+      <div class="card p-4 space-y-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Your Details</span>
+        <input id="custName" type="text" placeholder="Your name or shop name"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+        <input id="custPhone" type="tel" placeholder="Your mobile number"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-timing="On-Demand" class="timing-btn tap-card selected py-2 rounded-xl border border-slate-200 text-xs font-bold">On-Demand</button>
+          <button type="button" data-timing="Scheduled Bulk Run" class="timing-btn tap-card py-2 rounded-xl border border-slate-200 text-xs font-bold">Scheduled Bulk Run</button>
+        </div>
+        <textarea id="custNotes" rows="2" placeholder="Delivery notes (gate code, leave at front door, etc.)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800"></textarea>
+      </div>
+
+      <!-- Total & Submit -->
+      <div class="card p-4 navy-bg text-white space-y-3">
+        <div class="flex items-end justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Estimated Total (Pay at Pickup)</div>
+            <div id="fareSummary" class="text-xs text-slate-300 mt-0.5">1 drop • Green zone • Standard parcel</div>
+          </div>
+          <div id="totalFare" class="text-3xl font-black text-lime-400">$12.00</div>
+        </div>
+        <button id="bookBtn" type="button"
+          class="w-full py-3.5 rounded-xl orange-bg text-white text-sm font-extrabold active:scale-[0.99] transition">
+          Book Drop via SMS — Pay at Pickup
+        </button>
+      </div>
+
+      <!-- Confirmation -->
+      <div id="confirmBox" class="hidden card p-4 border-emerald-300 bg-emerald-50 space-y-2">
+        <div class="text-sm font-extrabold text-emerald-900">Booking saved & ready to text!</div>
+        <p class="text-xs text-emerald-800">If your SMS app didn't open automatically, tap below to send your booking details.</p>
+        <a id="manualSmsLink" href="#" class="block text-center w-full py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-bold">
+          Send SMS Alert
+        </a>
+      </div>
+
+      <!-- Discreet Driver Panel Link -->
+      <div class="pt-4 text-center">
+        <button id="openDriverBtn" type="button" class="text-xs font-semibold text-slate-400 underline">
+          Driver Panel
+        </button>
+      </div>
+    </section>
+
+    <!-- DRIVER PANEL VIEW -->
+    <section id="driverView" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-black text-slate-900">Driver Panel</h2>
+          <p class="text-xs text-slate-500">Manage runs, logo, status, and SMS alert number.</p>
+        </div>
+        <button id="backToBookBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+          ← Back to Book
+        </button>
+      </div>
+
+      <!-- Driver Controls -->
+      <div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-slate-800">Run Status</span>
+          <button id="toggleCapacityBtn" type="button" class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+            ● Run Open (Tap to Close)
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span class="text-sm font-bold text-slate-800">Logo</span>
+          <div class="flex items-center gap-2">
+            <label class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer">
+              Set Logo
+              <input id="logoFileInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="resetLogoBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Driver SMS Alert Number -->
+      <div class="card p-4 space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Driver SMS Alert Number</div>
+        <div class="flex gap-2">
+          <input id="driverSmsInput" type="tel" placeholder="0466 597 400"
+            class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <button id="saveDriverSmsBtn" type="button" class="px-4 py-2 rounded-xl navy-bg text-white text-xs font-bold">
+            Save
+          </button>
+        </div>
+        <button id="quickFillSmsBtn" type="button" class="text-xs font-semibold orange-text underline">
+          Use 0466 597 400
+        </button>
+        <p id="driverSmsSavedMsg" class="text-xs text-emerald-700 font-semibold hidden">Saved!</p>
+      </div>
+
+      <!-- Saved Runs -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-800">Saved Runs on This Device</h3>
+          <button id="clearRunsBtn" type="button" class="text-xs font-semibold text-red-600">Clear All</button>
+        </div>
+        <div id="runsContainer" class="space-y-3"></div>
+      </div>
+    </section>
+
+  </main>
 
   <script>
-    /**
-     * Playford's Bulk Run
-     * Complete single-file mobile-first web app for Northern Adelaide, SA
-     * (City of Playford, Gawler, and outer north).
-     * Persists runs, capacity state, driver SMS number, and logo in localStorage.
-     */
-
-    const STORAGE_KEYS = {
-      RUNS: 'pbr_runs_v2',
-      CAPACITY_FULL: 'pbr_capacity_full_v2',
-      ACTIVE_TAB: 'pbr_active_tab_v2',
-      LOGO_DATA: 'pbr_logo_data_v2',
-      DRIVER_SMS: 'pbr_driver_sms_v2',
+    const BASE_FARE = 12;
+    const ZONE_RATES = {
+      green: { label: 'Green (0–5 km)', add: 0 },
+      yellow: { label: 'Yellow (5–8 km)', add: 3 },
+      red: { label: 'Red (8–12 km)', add: 6 },
+      rural: { label: 'Rural (12+ km)', add: 9 }
+    };
+    const ITEM_RATES = {
+      standard: { label: 'Standard parcel', add: 0 },
+      heavy: { label: 'Heavy pet food', add: 4 },
+      bulky: { label: 'Bulky / trade item', add: 7 }
     };
 
-    const DEFAULT_DRIVER_MOBILE = '0466 597 400';
-    const BASE_FARE_PER_DROP = 12.0;
+    let state = {
+      zone: 'green',
+      item: 'standard',
+      drops: 1,
+      timing: 'On-Demand',
+      distanceKm: null,
+      isOpen: localStorage.getItem('pbr_isOpen') !== 'false',
+      driverSms: localStorage.getItem('pbr_driverSms') || '0466 597 400',
+      runs: JSON.parse(localStorage.getItem('pbr_runs') || '[]')
+    };
 
-    // Distance zones for Northern Adelaide / Playford / Gawler / outer north
-    const ZONES = [
-      {
-        id: 'green',
-        name: 'Green',
-        range: '0 – 5 km drive',
-        surchargeLabel: 'No surcharge (+$0 / drop)',
-        surchargePerDrop: 0,
-        dotColor: '#10b981',
-      },
-      {
-        id: 'yellow',
-        name: 'Yellow',
-        range: '5 – 8 km drive',
-        surchargeLabel: '+$3.00 / drop',
-        surchargePerDrop: 3.0,
-        dotColor: '#eab308',
-      },
-      {
-        id: 'red',
-        name: 'Red',
-        range: '8 – 12 km drive',
-        surchargeLabel: '+$6.00 / drop',
-        surchargePerDrop: 6.0,
-        dotColor: '#f43f5e',
-      },
-      {
-        id: 'rural',
-        name: 'Rural',
-        range: 'Over 12 km drive',
-        surchargeLabel: '+$9.00 / drop',
-        surchargePerDrop: 9.0,
-        dotColor: '#334155',
-      },
-    ];
+    // Map setup
+    const map = L.map('map').setView([-34.687, 138.685], 11);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+    let routeLayer = null;
+    let markers = [];
 
-    // Item classifications and add-on fees
-    const ITEM_TYPES = [
-      {
-        id: 'standard',
-        title: 'Standard parcel / bag',
-        subtitle: 'Under 15 kg, one-trip carry',
-        priceLabel: 'Included (+$0)',
-        addOnPrice: 0,
-      },
-      {
-        id: 'heavy',
-        title: 'Heavy pet food / feed sack',
-        subtitle: '15 – 20 kg+ per bag',
-        priceLabel: '+$4.00',
-        addOnPrice: 4.0,
-      },
-      {
-        id: 'bulky',
-        title: 'Bulky / trade item',
-        subtitle: 'Battery, 20 L drum, rotors, two-hand carry',
-        priceLabel: '+$7.00',
-        addOnPrice: 7.0,
-      },
-    ];
-
-    // Sample templates for testing the driver feed without external backend calls
-    const SAMPLE_TEMPLATES = [
-      {
-        customerName: 'Smithfield Bakehouse',
-        mobile: '0412 558 902',
-        pickupAddress: '12 Main North Rd, Smithfield SA',
-        dropsCount: 2,
-        zoneId: 'yellow',
-        dropoffAddress: '4 Peachey Rd, Munno Para West SA; 18 Curtis Rd, Munno Para SA',
-        itemId: 'standard',
-        timing: 'Scheduled Bulk Run',
-        notes: 'Morning bread trays — knock on side door',
-      },
-      {
-        customerName: 'Gawler Produce & Grain',
-        mobile: '0428 901 334',
-        pickupAddress: '84 Murray St, Gawler SA',
-        dropsCount: 1,
-        zoneId: 'rural',
-        dropoffAddress: '29 Angle Vale Rd, Angle Vale SA',
-        itemId: 'heavy',
-        timing: 'On-Demand',
-        notes: '2x 20kg dog food sacks — call on arrival',
-      },
-      {
-        customerName: 'Elizabeth Auto & Trade',
-        mobile: '0409 321 776',
-        pickupAddress: '55 Philip Hwy, Elizabeth SA',
-        dropsCount: 1,
-        zoneId: 'red',
-        dropoffAddress: '11 Davoren Park Rd, Davoren Park SA',
-        itemId: 'bulky',
-        timing: 'On-Demand',
-        notes: '12V battery & brake rotors — two-hand carry',
-      },
-    ];
-
-    // Calculate fare breakdown: $12.00 per drop + zone surcharge per drop + item add-on
-    function calculateFareBreakdown(dropsCount, zoneId, itemId) {
-      const safeDrops = Math.max(1, Math.min(25, Number(dropsCount) || 1));
-      const zone = ZONES.find((z) => z.id === zoneId) || ZONES[0];
-      const item = ITEM_TYPES.find((i) => i.id === itemId) || ITEM_TYPES[0];
-      const baseTotal = Number((safeDrops * BASE_FARE_PER_DROP).toFixed(2));
-      const zoneTotal = Number((safeDrops * zone.surchargePerDrop).toFixed(2));
-      const itemTotal = Number(item.addOnPrice.toFixed(2));
-      const total = Number((baseTotal + zoneTotal + itemTotal).toFixed(2));
-      return { safeDrops, zone, item, baseTotal, zoneTotal, itemTotal, total };
+    function clearMap() {
+      if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
     }
 
-    function calculateFare(dropsCount, zoneId, itemId) {
-      return calculateFareBreakdown(dropsCount, zoneId, itemId).total;
+    async function geocode(query) {
+      const q = query.toLowerCase().includes('australia') || query.toLowerCase().includes('sa')
+        ? query
+        : query + ', South Australia, Australia';
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.length) return null;
+      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name };
     }
 
-    function getDropLabel(count) {
-      if (count <= 1) return '1 DROP · SOLO RUN';
-      if (count === 2) return '2 DROPS · MULTI-DROP LOOP';
-      return `${count} DROPS · BULK RUN`;
-    }
+    async function calcRoute() {
+      const pickup = document.getElementById('pickupInput').value.trim();
+      const dropoff = document.getElementById('dropoffInput').value.trim();
+      const status = document.getElementById('routeStatus');
+      const pill = document.getElementById('distancePill');
 
-    function formatMoney(amount) {
-      return '$' + Number(amount || 0).toFixed(2);
-    }
-
-    function formatTimeAgo(isoString) {
-      const diffMs = Math.max(0, Date.now() - new Date(isoString).getTime());
-      const mins = Math.max(1, Math.floor(diffMs / 60000));
-      if (mins < 60) return `${mins}m ago`;
-      const hrs = Math.floor(mins / 60);
-      if (hrs < 24) return `${hrs}h ago`;
-      return `${Math.floor(hrs / 24)}d ago`;
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    // Safe localStorage persistence helpers
-    function loadRuns() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEYS.RUNS);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (err) {
-        console.error('Failed to load runs from localStorage:', err);
-        return [];
+      if (!pickup || !dropoff) {
+        status.textContent = 'Please enter both pickup and drop-off addresses.';
+        status.className = 'text-xs text-red-600 font-semibold';
+        return;
       }
-    }
 
-    function saveRuns(runs) {
-      try {
-        localStorage.setItem(STORAGE_KEYS.RUNS, JSON.stringify(runs));
-      } catch (err) {
-        console.error('Failed to save runs to localStorage:', err);
-      }
-    }
+      status.textContent = 'Finding addresses and calculating road distance...';
+      status.className = 'text-xs text-slate-600';
+      document.getElementById('calcRouteBtn').disabled = true;
 
-    function loadCapacityFull() {
       try {
-        return localStorage.getItem(STORAGE_KEYS.CAPACITY_FULL) === 'true';
-      } catch (err) {
-        return false;
-      }
-    }
-
-    function saveCapacityFull(isFull) {
-      try {
-        localStorage.setItem(STORAGE_KEYS.CAPACITY_FULL, String(isFull));
-      } catch (err) {
-        console.error('Failed to save capacity toggle:', err);
-      }
-    }
-
-    function loadActiveTab() {
-      try {
-        return localStorage.getItem(STORAGE_KEYS.ACTIVE_TAB) === 'runs' ? 'runs' : 'book';
-      } catch (err) {
-        return 'book';
-      }
-    }
-
-    function saveActiveTab(tab) {
-      try {
-        localStorage.setItem(STORAGE_KEYS.ACTIVE_TAB, tab);
-      } catch (err) {
-        console.error('Failed to save active tab:', err);
-      }
-    }
-
-    function loadLogoData() {
-      try {
-        return localStorage.getItem(STORAGE_KEYS.LOGO_DATA) || '';
-      } catch (err) {
-        return '';
-      }
-    }
-
-    function saveLogoData(dataUrl) {
-      try {
-        if (dataUrl) {
-          localStorage.setItem(STORAGE_KEYS.LOGO_DATA, dataUrl);
-        } else {
-          localStorage.removeItem(STORAGE_KEYS.LOGO_DATA);
+        const [p1, p2] = await Promise.all([geocode(pickup), geocode(dropoff)]);
+        if (!p1 || !p2) {
+          status.textContent = 'Could not locate one of those addresses. Add the suburb + SA, or pick a zone manually below.';
+          status.className = 'text-xs text-amber-700 font-semibold';
+          return;
         }
-        return true;
-      } catch (err) {
-        console.error('Failed to save logo data:', err);
-        showToast('Image is too large for browser storage. Try a smaller photo.', 'warn');
-        return false;
+
+        const routeRes = await fetch(`https://router.project-osrm.org/route/v1/driving/${p1.lon},${p1.lat};${p2.lon},${p2.lat}?overview=full&geometries=geojson`);
+        const routeData = await routeRes.json();
+        if (!routeData.routes || !routeData.routes.length) throw new Error('No route');
+
+        const km = routeData.routes[0].distance / 1000;
+        state.distanceKm = km;
+
+        if (km <= 5) state.zone = 'green';
+        else if (km <= 8) state.zone = 'yellow';
+        else if (km <= 12) state.zone = 'red';
+        else state.zone = 'rural';
+
+        clearMap();
+        markers.push(L.marker([p1.lat, p1.lon]).addTo(map).bindPopup('Pickup'));
+        markers.push(L.marker([p2.lat, p2.lon]).addTo(map).bindPopup('Drop-off'));
+        routeLayer = L.geoJSON(routeData.routes[0].geometry, { style: { color: '#EA580C', weight: 5 } }).addTo(map);
+        map.fitBounds(routeLayer.getBounds(), { padding: [24, 24] });
+
+        pill.textContent = `${km.toFixed(1)} km drive`;
+        status.textContent = `Auto-selected ${ZONE_RATES[state.zone].label} based on ${km.toFixed(1)} km road route.`;
+        status.className = 'text-xs text-emerald-700 font-semibold';
+        updateUI();
+      } catch (e) {
+        status.textContent = 'Route lookup failed. You can still tap your distance zone manually below.';
+        status.className = 'text-xs text-amber-700 font-semibold';
+      } finally {
+        document.getElementById('calcRouteBtn').disabled = false;
       }
     }
 
-    function loadDriverSmsNumber() {
-      try {
-        return localStorage.getItem(STORAGE_KEYS.DRIVER_SMS) || '';
-      } catch (err) {
-        return '';
+    function calcTotal() {
+      return (BASE_FARE + ZONE_RATES[state.zone].add) * state.drops + ITEM_RATES[state.item].add;
+    }
+
+    function updateUI() {
+      document.querySelectorAll('#zoneGrid button').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.zone === state.zone);
+      });
+      document.querySelectorAll('#itemList button').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.item === state.item);
+      });
+      document.querySelectorAll('.timing-btn').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.timing === state.timing);
+      });
+
+      document.getElementById('dropsCount').textContent = state.drops;
+      const total = calcTotal();
+      document.getElementById('totalFare').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('fareSummary').textContent =
+        `${state.drops} drop${state.drops > 1 ? 's' : ''} • ${ZONE_RATES[state.zone].label} • ${ITEM_RATES[state.item].label}`;
+
+      const badge = document.getElementById('statusBadge');
+      const fullWarn = document.getElementById('fullWarning');
+      const toggleBtn = document.getElementById('toggleCapacityBtn');
+      if (state.isOpen) {
+        badge.textContent = '● Open';
+        badge.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        fullWarn.classList.add('hidden');
+        toggleBtn.textContent = '● Run Open (Tap to Close)';
+        toggleBtn.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+      } else {
+        badge.textContent = '● Full';
+        badge.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300';
+        fullWarn.classList.remove('hidden');
+        toggleBtn.textContent = '● Currently Full (Tap to Open)';
+        toggleBtn.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900';
       }
     }
 
-    function saveDriverSmsNumber(phone) {
-      try {
-        const cleaned = String(phone || '').trim();
-        if (cleaned) {
-          localStorage.setItem(STORAGE_KEYS.DRIVER_SMS, cleaned);
-        } else {
-          localStorage.removeItem(STORAGE_KEYS.DRIVER_SMS);
-        }
-        return cleaned;
-      } catch (err) {
-        console.error('Failed to save driver SMS number:', err);
-        return String(phone || '').trim();
+    function loadLogo() {
+      const saved = localStorage.getItem('pbr_logo');
+      const img = document.getElementById('headerLogo');
+      const fb = document.getElementById('logoFallback');
+      if (saved) {
+        img.src = saved;
+        img.classList.remove('hidden');
+        fb.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        fb.classList.remove('hidden');
       }
     }
 
-    // Build pre-filled SMS body and sms: URI for a run
-    function buildSmsMessage(run) {
-      const zone = ZONES.find((z) => z.id === run.zoneId) || ZONES[0];
-      const item = ITEM_TYPES.find((i) => i.id === run.itemId) || ITEM_TYPES[0];
-      const lines = [
-        `Playford's Bulk Run — New Booking (${run.id})`,
-        `Shop/Customer: ${run.customerName} (${run.mobile || 'No phone'})`,
-        `Pickup: ${run.pickupAddress}`,
-        `Drop-off (${run.dropsCount} drop${run.dropsCount > 1 ? 's' : ''}, ${zone.name} zone): ${run.dropoffAddress}`,
-        `Item: ${item.title}`,
+    function buildSmsHref(run) {
+      const cleanNum = (state.driverSms || '0466597400').replace(/\s+/g, '');
+      const distText = run.distanceKm ? `${run.distanceKm.toFixed(1)} km` : 'Manual zone';
+      const msg = [
+        `PLAYFORD'S BULK RUN - NEW BOOKING (${run.id})`,
+        `From: ${run.name} (${run.phone})`,
+        `Pickup: ${run.pickup}`,
+        `Drop-off: ${run.dropoff}`,
+        `Distance/Zone: ${distText} • ${ZONE_RATES[run.zone].label}`,
+        `Item: ${ITEM_RATES[run.item].label} x ${run.drops} drop(s)`,
         `Timing: ${run.timing}`,
-        `Total Fare: ${formatMoney(run.fare)} — PAY AT PICKUP (collected upfront before departure)`,
-      ];
-      if (run.notes) {
-        lines.push(`Notes: ${run.notes}`);
+        run.notes ? `Notes: ${run.notes}` : null,
+        `TOTAL: $${run.total.toFixed(2)} (PAY AT PICKUP)`
+      ].filter(Boolean).join('\n');
+      return `sms:${cleanNum}?body=${encodeURIComponent(msg)}`;
+    }
+
+    function renderRuns() {
+      const wrap = document.getElementById('runsContainer');
+      if (!state.runs.length) {
+        wrap.innerHTML = `<div class="card p-5 text-center text-xs text-slate-500">No runs saved on this device yet.</div>`;
+        return;
       }
-      return lines.join('\n');
+      wrap.innerHTML = state.runs.map((r, idx) => `
+        <div class="card p-3.5 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">${r.name} • $${r.total.toFixed(2)}</div>
+              <div class="text-[11px] text-slate-500">${r.id} • ${r.timing}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+              ${r.paid ? 'Paid' : 'Unpaid'}
+            </span>
+          </div>
+          <div class="text-xs text-slate-700"><strong>From:</strong> ${r.pickup}</div>
+          <div class="text-xs text-slate-700"><strong>To:</strong> ${r.dropoff}</div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="togglePaid(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold ${r.paid ? 'bg-slate-200 text-slate-800' : 'bg-amber-500 text-white'}">
+              ${r.paid ? 'Mark Unpaid' : 'Mark Paid at Pickup'}
+            </button>
+            <a href="${buildSmsHref(r)}" class="px-3 py-1.5 rounded-lg text-xs font-bold navy-bg text-white">Send SMS</a>
+          </div>
+        </div>
+      `).join('');
     }
 
-    function buildSmsUri(phoneNumber, run) {
-      const digits = String(phoneNumber || '').replace(/[^\d+]/g, '');
-      const encodedBody = encodeURIComponent(buildSmsMessage(run));
-      // Use iOS/Android compatible separator (?body= is standard across modern mobile browsers)
-      return digits ? `sms:${digits}?body=${encodedBody}` : `sms:?body=${encodedBody}`;
-    }
-
-    function triggerSmsAlert(run, showMissingNotice = true) {
-      const driverNumber = state.driverSmsNumber.trim();
-      if (!driverNumber && showMissingNotice) {
-        showToast('No driver SMS number saved yet — opening SMS composer with details.', 'warn');
-      }
-      const uri = buildSmsUri(driverNumber, run);
-      try {
-        window.location.href = uri;
-      } catch (err) {
-        console.error('Unable to open SMS app:', err);
-        showToast('Could not launch SMS app automatically on this device.', 'warn');
-      }
-    }
-
-    // Non-blocking toast alert
-    function showToast(message, type = 'navy') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-
-      const toast = document.createElement('div');
-      const palette =
-        type === 'success'
-          ? 'bg-emerald-950 text-emerald-50 border-emerald-700'
-          : type === 'warn'
-          ? 'bg-amber-950 text-amber-50 border-amber-700'
-          : 'bg-[#0F172A] text-white border-slate-700';
-
-      toast.className = `${palette} border px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 transition-all duration-200`;
-      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(-6px)';
-        setTimeout(() => toast.remove(), 220);
-      }, 3200);
-    }
-
-    // Central reactive state
-    const state = {
-      activeTab: loadActiveTab(),
-      capacityFull: loadCapacityFull(),
-      logoData: loadLogoData(),
-      driverSmsNumber: loadDriverSmsNumber(),
-      driverSmsDraft: loadDriverSmsNumber(),
-      runs: loadRuns(),
-      runsFilter: 'active',
-      paymentWarningRunId: '',
-      lastConfirmedRunId: '',
-      form: {
-        customerName: '',
-        mobile: '',
-        pickupAddress: '',
-        dropsCount: 1,
-        zoneId: 'green',
-        dropoffAddress: '',
-        itemId: 'standard',
-        timing: 'On-Demand',
-        notes: '',
-        error: '',
-      },
+    window.togglePaid = function(idx) {
+      state.runs[idx].paid = !state.runs[idx].paid;
+      localStorage.setItem('pbr_runs', JSON.stringify(state.runs));
+      renderRuns();
     };
 
-    function render() {
-      const root = document.getElementById('app');
-      if (!root) return;
-      const runsInPlayCount = state.runs.filter((r) => r.status !== 'delivered').length;
+    // Event bindings
+    document.getElementById('calcRouteBtn').addEventListener('click', calcRoute);
+    document.querySelectorAll('#zoneGrid button').forEach(btn => btn.addEventListener('click', () => { state.zone = btn.dataset.zone; updateUI(); }));
+    document.querySelectorAll('#itemList button').forEach(btn => btn.addEventListener('click', () => { state.item = btn.dataset.item; updateUI(); }));
+    document.querySelectorAll('.timing-btn').forEach(btn => btn.addEventListener('click', () => { state.timing = btn.dataset.timing; updateUI(); }));
+    document.getElementById('dropsMinus').addEventListener('click', () => { if (state.drops > 1) { state.drops--; updateUI(); } });
+    document.getElementById('dropsPlus').addEventListener('click', () => { if (state.drops < 20) { state.drops++; updateUI(); } });
 
-      root.innerHTML = `
-        ${renderStickyHeader(runsInPlayCount)}
-        <main class="max-w-xl mx-auto px-4 pt-4">
-          ${state.activeTab === 'book' ? renderBookView() : renderRunsView(runsInPlayCount)}
-        </main>
-      `;
-
-      attachEventListeners();
-    }
-
-    function renderStickyHeader(runsInPlayCount) {
-      const isFull = state.capacityFull;
-      const isBook = state.activeTab === 'book';
-      const hasLogo = Boolean(state.logoData);
-
-      return `
-        <header class="sticky top-0 z-30 bg-[#f7f5f0]/95 backdrop-blur-md border-b border-[#e5e2d8]">
-          <div class="max-w-xl mx-auto px-4 py-3">
-            <!-- Top Row: Logo Uploader + Brand Title + Live Capacity Pill -->
-            <div class="flex items-center justify-between gap-2.5">
-              <div class="flex items-center gap-3 min-w-0">
-                <!-- Logo Badge -->
-                <div class="relative shrink-0 flex flex-col items-center">
-                  <button
-                    type="button"
-                    id="logo-upload-btn"
-                    aria-label="${hasLogo ? "Change Playford's Bulk Run logo" : "Upload Playford's Bulk Run logo"}"
-                    class="w-16 h-16 rounded-2xl bg-white border border-[#e2dfd5] shadow-sm p-1 flex flex-col items-center justify-center overflow-hidden hover:border-[#EA580C] active:scale-95 transition"
-                  >
-                    ${
-                      hasLogo
-                        ? `<img src="${state.logoData}" alt="Playford's Bulk Run logo" class="w-full h-full object-contain rounded-xl" />`
-                        : `<svg class="w-6 h-6 text-[#EA580C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                             <rect x="3" y="3" width="18" height="18" rx="3" />
-                             <circle cx="8.5" cy="8.5" r="1.5" />
-                             <polyline points="21 15 16 10 5 21" />
-                           </svg>
-                           <span class="text-[9px] font-bold text-[#0F172A] leading-tight text-center mt-0.5">Add<br/>Logo</span>`
-                    }
-                  </button>
-                  ${
-                    hasLogo
-                      ? `<div class="flex items-center gap-1.5 mt-1">
-                           <button type="button" id="change-logo-link" class="text-[10px] font-semibold text-[#0F172A] hover:text-[#EA580C] underline underline-offset-2">
-                             Change
-                           </button>
-                           <span class="text-[10px] text-slate-400">·</span>
-                           <button type="button" id="reset-logo-link" class="text-[10px] font-semibold text-slate-500 hover:text-rose-700">
-                             Reset
-                           </button>
-                         </div>`
-                      : `<button type="button" id="set-logo-pill" class="mt-1 text-[10px] font-bold text-[#EA580C] hover:underline">
-                           Set Logo
-                         </button>`
-                  }
-                </div>
-
-                <!-- Brand Heading & Region Subtitle -->
-                <div class="min-w-0">
-                  <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-[#0F172A] leading-tight">
-                    Playford's <span class="text-[#EA580C]">Bulk Run</span>
-                  </h1>
-                  <p class="text-[10px] sm:text-[11px] font-bold tracking-[0.14em] uppercase text-slate-500 mt-0.5">
-                    NORTHERN ADELAIDE · SA
-                  </p>
-                </div>
-              </div>
-
-              <!-- Live Capacity Pill -->
-              <button
-                type="button"
-                id="toggle-capacity-btn"
-                title="Tap to toggle Run open / Currently full"
-                class="shrink-0 px-3 py-2 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 ${
-                  isFull
-                    ? 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100'
-                    : 'bg-emerald-50 border-emerald-300 text-emerald-950 hover:bg-emerald-100'
-                }"
-              >
-                <span class="w-2 h-2 rounded-full ${isFull ? 'bg-amber-500' : 'bg-emerald-500'}"></span>
-                <span>${isFull ? 'Currently full' : 'Run open'}</span>
-              </button>
-            </div>
-
-            <!-- Navigation Tabs: Book / Runs -->
-            <nav aria-label="Primary navigation" class="mt-3 grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#e9e6dc]">
-              <button
-                type="button"
-                id="nav-book"
-                class="py-2.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition ${
-                  isBook ? 'bg-[#0F172A] text-white shadow-sm' : 'text-slate-600 hover:text-[#0F172A]'
-                }"
-              >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="8" y="2" width="8" height="4" rx="1" />
-                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-                </svg>
-                <span>Book</span>
-              </button>
-
-              <button
-                type="button"
-                id="nav-runs"
-                class="py-2.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition ${
-                  !isBook ? 'bg-[#0F172A] text-white shadow-sm' : 'text-slate-600 hover:text-[#0F172A]'
-                }"
-              >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M10 17h4V5H2v12h3" />
-                  <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5" />
-                  <circle cx="7.5" cy="17.5" r="2.5" />
-                  <circle cx="17.5" cy="17.5" r="2.5" />
-                </svg>
-                <span>Runs</span>
-                <span class="text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
-                  !isBook ? 'bg-[#EA580C] text-white' : 'bg-[#0F172A] text-white'
-                }">${runsInPlayCount}</span>
-              </button>
-            </nav>
-          </div>
-        </header>
-      `;
-    }
-
-    function renderBookView() {
-      const f = state.form;
-      const breakdown = calculateFareBreakdown(f.dropsCount, f.zoneId, f.itemId);
-      const isFull = state.capacityFull;
-      const confirmedRun = state.lastConfirmedRunId
-        ? state.runs.find((r) => r.id === state.lastConfirmedRunId)
-        : null;
-
-      return `
-        <div class="space-y-3 mb-4">
-          <!-- Zero Commission & $0 Wait-Time Banner -->
-          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex items-center gap-3 text-emerald-950">
-            <svg class="w-5 h-5 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
-            </svg>
-            <span class="text-xs sm:text-sm font-bold leading-snug">
-              Zero Commission | $0 Wait-Time Fees on Scheduled Pickups
-            </span>
-          </div>
-
-          <!-- Upfront Pay at Pickup Notice -->
-          <div class="rounded-2xl bg-amber-50 border border-amber-300 px-4 py-3 flex items-start gap-3 text-amber-950">
-            <svg class="w-5 h-5 shrink-0 text-amber-700 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2" />
-              <line x1="2" y1="10" x2="22" y2="10" />
-            </svg>
-            <p class="text-xs sm:text-sm leading-snug font-medium">
-              <strong class="font-extrabold">Pay at Pickup:</strong> Full delivery fee is collected upfront at pickup before the driver departs — protecting against refused or cancelled deliveries.
-            </p>
-          </div>
-
-          <!-- Live Capacity Status Banner -->
-          <div class="rounded-2xl px-4 py-2.5 border flex items-center gap-2.5 text-xs sm:text-sm font-semibold ${
-            isFull
-              ? 'bg-amber-100/70 border-amber-300 text-amber-950'
-              : 'bg-emerald-100/70 border-emerald-300 text-emerald-950'
-          }">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isFull ? 'bg-amber-600' : 'bg-emerald-600'}"></span>
-            <span>${isFull ? 'Currently full — next run opens shortly' : 'Run open — booking now for Playford, Gawler & outer north'}</span>
-          </div>
-
-          <!-- Latest Booking Confirmation Card with Manual Send SMS Alert Button -->
-          ${
-            confirmedRun
-              ? `<div class="rounded-3xl bg-[#0F172A] text-white p-4 shadow-sm border border-slate-800">
-                   <div class="flex items-start justify-between gap-2">
-                     <div>
-                       <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-orange-400">Booking Logged</span>
-                       <h3 class="text-base font-extrabold mt-0.5">${escapeHtml(confirmedRun.id)} · ${escapeHtml(confirmedRun.customerName)}</h3>
-                       <p class="text-xs text-slate-300 mt-1">
-                         Total ${formatMoney(confirmedRun.fare)} — <strong class="text-amber-300">Pay at Pickup</strong> before departure
-                       </p>
-                     </div>
-                     <button
-                       type="button"
-                       id="dismiss-confirm-btn"
-                       aria-label="Dismiss confirmation"
-                       class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded-lg"
-                     >✕</button>
-                   </div>
-                   <div class="mt-3 flex flex-wrap items-center gap-2">
-                     <button
-                       type="button"
-                       data-sms-run="${confirmedRun.id}"
-                       class="send-sms-btn flex-1 py-2.5 px-4 rounded-xl bg-[#EA580C] hover:bg-orange-600 text-white text-xs sm:text-sm font-extrabold transition active:scale-[0.99]"
-                     >
-                       Send SMS Alert${state.driverSmsNumber ? ` (${escapeHtml(state.driverSmsNumber)})` : ''}
-                     </button>
-                     <button
-                       type="button"
-                       id="jump-to-runs-btn"
-                       class="py-2.5 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
-                     >
-                       View in Runs
-                     </button>
-                   </div>
-                 </div>`
-              : ''
-          }
-        </div>
-
-        <form id="booking-form" class="space-y-4" novalidate>
-          ${
-            f.error
-              ? `<div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800">
-                   ${escapeHtml(f.error)}
-                 </div>`
-              : ''
-          }
-
-          <!-- SHOP OR CUSTOMER -->
-          <section class="bg-white rounded-3xl p-5 border border-[#e5e2d8] shadow-sm">
-            <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 mb-3.5">Shop or Customer</h2>
-            <div class="space-y-3.5">
-              <div>
-                <label for="customer-name" class="block text-sm font-semibold text-[#0F172A] mb-1.5">Name</label>
-                <input
-                  id="customer-name"
-                  type="text"
-                  value="${escapeHtml(f.customerName)}"
-                  placeholder="e.g. Smithfield Bakehouse"
-                  class="w-full rounded-2xl border border-[#e2dfd5] bg-[#fcfbf8] px-4 py-3 text-base text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#0F172A] focus:bg-white transition"
-                />
-              </div>
-              <div>
-                <label for="customer-mobile" class="block text-sm font-semibold text-[#0F172A] mb-1.5">Mobile Number</label>
-                <input
-                  id="customer-mobile"
-                  type="tel"
-                  value="${escapeHtml(f.mobile)}"
-                  placeholder="04XX XXX XXX"
-                  class="w-full rounded-2xl border border-[#e2dfd5] bg-[#fcfbf8] px-4 py-3 text-base text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#0F172A] focus:bg-white transition"
-                />
-              </div>
-            </div>
-          </section>
-
-          <!-- PICKUP -->
-          <section class="bg-white rounded-3xl p-5 border border-[#e5e2d8] shadow-sm">
-            <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 mb-3.5">Pickup</h2>
-            <label for="pickup-address" class="block text-sm font-semibold text-[#0F172A] mb-1.5">Pickup Suburb &amp; Street Address</label>
-            <input
-              id="pickup-address"
-              type="text"
-              value="${escapeHtml(f.pickupAddress)}"
-              placeholder="e.g. 12 Main North Rd, Smithfield"
-              class="w-full rounded-2xl border border-[#e2dfd5] bg-[#fcfbf8] px-4 py-3 text-base text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#0F172A] focus:bg-white transition"
-            />
-          </section>
-
-          <!-- RUN SIZE & DISTANCE -->
-          <section class="bg-white rounded-3xl p-5 border border-[#e5e2d8] shadow-sm">
-            <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 mb-3.5">Run Size &amp; Distance</h2>
-
-            <!-- Drops Stepper -->
-            <div class="mb-5">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-sm font-semibold text-[#0F172A]">Number of Drops</span>
-                <span class="text-xs font-medium text-slate-500">${formatMoney(BASE_FARE_PER_DROP)} base / drop</span>
-              </div>
-              <div class="flex items-center justify-between rounded-2xl border border-[#e2dfd5] bg-[#fcfbf8] p-2">
-                <button
-                  type="button"
-                  id="drops-minus"
-                  aria-label="Decrease drops"
-                  class="w-12 h-12 rounded-xl bg-white border border-[#e2dfd5] text-xl font-bold text-[#0F172A] hover:bg-slate-100 active:scale-95 transition disabled:opacity-40"
-                  ${f.dropsCount <= 1 ? 'disabled' : ''}
-                >−</button>
-                <div class="text-center px-2">
-                  <div class="text-2xl font-extrabold text-[#0F172A] leading-none">${f.dropsCount}</div>
-                  <div class="text-[11px] font-bold uppercase tracking-wider text-[#EA580C] mt-1">
-                    ${escapeHtml(getDropLabel(f.dropsCount))}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  id="drops-plus"
-                  aria-label="Increase drops"
-                  class="w-12 h-12 rounded-xl bg-white border border-[#e2dfd5] text-xl font-bold text-[#0F172A] hover:bg-slate-100 active:scale-95 transition"
-                >+</button>
-              </div>
-            </div>
-
-            <!-- Distance Zone Cards -->
-            <div class="mb-5">
-              <span class="block text-sm font-semibold text-[#0F172A] mb-2.5">Drop-off Distance Zone</span>
-              <div class="grid grid-cols-2 gap-2.5">
-                ${ZONES.map((zone) => {
-                  const selected = f.zoneId === zone.id;
-                  return `
-                    <button
-                      type="button"
-                      data-zone-id="${zone.id}"
-                      class="zone-card text-left rounded-2xl p-3.5 border-2 transition active:scale-[0.98] ${
-                        selected ? 'border-[#EA580C] bg-orange-50/70' : 'border-[#e5e2d8] bg-white hover:border-slate-300'
-                      }"
-                    >
-                      <div class="flex items-center gap-2 mb-1">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${zone.dotColor}"></span>
-                        <span class="font-bold text-sm text-[#0F172A]">${escapeHtml(zone.name)}</span>
-                      </div>
-                      <div class="text-xs text-slate-500 mb-1.5">${escapeHtml(zone.range)}</div>
-                      <div class="text-[11px] font-bold ${zone.surchargePerDrop === 0 ? 'text-emerald-700' : 'text-[#0F172A]'}">
-                        ${escapeHtml(zone.surchargeLabel)}
-                      </div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-
-            <!-- Drop-off Address -->
-            <div>
-              <label for="dropoff-address" class="block text-sm font-semibold text-[#0F172A] mb-1.5">Drop-off Suburb &amp; Address(es)</label>
-              <textarea
-                id="dropoff-address"
-                rows="2"
-                placeholder="e.g. 4 Peachey Rd, Munno Para West"
-                class="w-full rounded-2xl border border-[#e2dfd5] bg-[#fcfbf8] px-4 py-3 text-base text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#0F172A] focus:bg-white transition"
-              >${escapeHtml(f.dropoffAddress)}</textarea>
-            </div>
-          </section>
-
-          <!-- ITEMS -->
-          <section class="bg-white rounded-3xl p-5 border border-[#e5e2d8] shadow-sm">
-            <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 mb-3.5">Items</h2>
-            <div class="space-y-2.5">
-              ${ITEM_TYPES.map((item) => {
-                const selected = f.itemId === item.id;
-                return `
-                  <button
-                    type="button"
-                    data-item-id="${item.id}"
-                    class="item-card w-full text-left rounded-2xl p-3.5 border-2 flex items-center justify-between gap-3 transition active:scale-[0.99] ${
-                      selected ? 'border-emerald-600 bg-emerald-50/70' : 'border-[#e5e2d8] bg-white hover:border-slate-300'
-                    }"
-                  >
-                    <div class="flex items-start gap-3 min-w-0">
-                      <span class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
-                        selected ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'
-                      }">
-                        ${selected ? '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg>' : ''}
-                      </span>
-                      <div class="min-w-0">
-                        <div class="font-bold text-sm text-[#0F172A]">${escapeHtml(item.title)}</div>
-                        <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(item.subtitle)}</div>
-                      </div>
-                    </div>
-                    <span class="text-xs font-bold shrink-0 text-emerald-700">${escapeHtml(item.priceLabel)}</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </section>
-
-          <!-- TIMING & NOTES -->
-          <section class="bg-white rounded-3xl p-5 border border-[#e5e2d8] shadow-sm">
-            <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 mb-3.5">Timing &amp; Notes</h2>
-            <div class="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#efede6] mb-4">
-              ${['On-Demand', 'Scheduled Bulk Run'].map((mode) => {
-                const active = f.timing === mode;
-                return `
-                  <button
-                    type="button"
-                    data-timing="${mode}"
-                    class="timing-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition ${
-                      active ? 'bg-white text-[#0F172A] shadow-sm' : 'text-slate-600 hover:text-[#0F172A]'
-                    }"
-                  >${escapeHtml(mode)}</button>
-                `;
-              }).join('')}
-            </div>
-            <div>
-              <label for="delivery-notes" class="block text-sm font-semibold text-[#0F172A] mb-1.5">Delivery Notes</label>
-              <textarea
-                id="delivery-notes"
-                rows="2"
-                placeholder="Gate code, leave at front door, call on arrival..."
-                class="w-full rounded-2xl border border-[#e2dfd5] bg-[#fcfbf8] px-4 py-3 text-base text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#0F172A] focus:bg-white transition"
-              >${escapeHtml(f.notes)}</textarea>
-            </div>
-          </section>
-
-          <!-- FARE SUMMARY & SUBMIT -->
-          <section class="bg-white rounded-3xl p-5 border border-[#e5e2d8] shadow-sm">
-            <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 mb-3">Total Fare Summary</h2>
-            <div class="space-y-2 text-sm mb-3">
-              <div class="flex justify-between text-slate-600">
-                <span>Base (${breakdown.safeDrops} drop${breakdown.safeDrops > 1 ? 's' : ''} × ${formatMoney(BASE_FARE_PER_DROP)})</span>
-                <span class="font-semibold text-[#0F172A]">${formatMoney(breakdown.baseTotal)}</span>
-              </div>
-              <div class="flex justify-between text-slate-600">
-                <span>${escapeHtml(breakdown.zone.name)} zone (${breakdown.safeDrops} × ${formatMoney(breakdown.zone.surchargePerDrop)})</span>
-                <span class="font-semibold text-[#0F172A]">${formatMoney(breakdown.zoneTotal)}</span>
-              </div>
-              <div class="flex justify-between text-slate-600">
-                <span>${escapeHtml(breakdown.item.title)}</span>
-                <span class="font-semibold text-[#0F172A]">${formatMoney(breakdown.itemTotal)}</span>
-              </div>
-            </div>
-
-            <div class="pt-3 border-t border-[#efede6] flex items-baseline justify-between mb-3">
-              <span class="text-sm font-bold text-[#0F172A]">Total Due</span>
-              <span class="text-2xl font-extrabold text-[#0F172A]">${formatMoney(breakdown.total)}</span>
-            </div>
-
-            <div class="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 mb-4 text-xs text-amber-950 font-medium leading-relaxed">
-              <strong>Upfront Pay at Pickup reminder:</strong> Full <strong>${formatMoney(breakdown.total)}</strong> is collected at pickup before the driver departs.
-            </div>
-
-            <button
-              type="submit"
-              class="w-full py-4 px-5 rounded-2xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold text-base shadow-sm active:scale-[0.99] transition"
-            >
-              Book Drop — Pay at Pickup (${formatMoney(breakdown.total)})
-            </button>
-          </section>
-        </form>
-      `;
-    }
-
-    function renderRunsView(runsInPlayCount) {
-      const filtered = state.runs.filter((r) => {
-        if (state.runsFilter === 'active') return r.status !== 'delivered';
-        if (state.runsFilter === 'completed') return r.status === 'delivered';
-        return true;
-      });
-
-      const savedSms = state.driverSmsNumber.trim();
-
-      return `
-        <div class="space-y-4">
-          <!-- Prominent Driver SMS Alert Card near the top of Runs view -->
-          <section class="bg-[#0F172A] text-white rounded-3xl p-5 border border-slate-800 shadow-sm">
-            <div class="flex items-start justify-between gap-2 mb-2">
-              <div>
-                <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-orange-400">Driver SMS Alert</span>
-                <h2 class="text-base sm:text-lg font-extrabold mt-0.5">Booking Text Alert Number</h2>
-              </div>
-              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
-                savedSms
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-              }">
-                ${savedSms ? `Active: ${escapeHtml(savedSms)}` : 'Not set yet'}
-              </span>
-            </div>
-
-            <p class="text-xs text-slate-300 leading-relaxed mb-3">
-              Saved locally on this phone so new bookings can pre-fill an SMS text with pickup, drop-off, zone, item, and upfront Pay at Pickup fare details.
-            </p>
-
-            <div class="flex flex-col sm:flex-row gap-2 mb-2.5">
-              <input
-                id="driver-sms-input"
-                type="tel"
-                value="${escapeHtml(state.driverSmsDraft)}"
-                placeholder="e.g. 0466 597 400"
-                class="flex-1 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#EA580C]"
-              />
-              <button
-                type="button"
-                id="save-driver-sms-btn"
-                class="py-3 px-5 rounded-2xl bg-[#EA580C] hover:bg-orange-600 text-white text-sm font-extrabold shrink-0 active:scale-95 transition"
-              >
-                Save Number
-              </button>
-            </div>
-
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <button
-                type="button"
-                id="use-default-sms-btn"
-                class="py-2 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-orange-300 text-xs font-bold active:scale-95 transition"
-              >
-                Use ${DEFAULT_DRIVER_MOBILE}
-              </button>
-              <span class="text-[11px] text-slate-400">
-                ${savedSms ? `SMS alerts go to ${escapeHtml(savedSms)}` : 'Enter or tap Use 0466 597 400, then Save Number'}
-              </span>
-            </div>
-          </section>
-
-          <!-- Active Runs Header + Sample Button -->
-          <div class="bg-white rounded-3xl p-4 border border-[#e5e2d8] shadow-sm flex items-center justify-between gap-3">
-            <div>
-              <h2 class="text-lg font-extrabold text-[#0F172A]">Active runs</h2>
-              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mt-0.5">
-                ${runsInPlayCount} run${runsInPlayCount === 1 ? '' : 's'} in play
-              </p>
-            </div>
-            <button
-              type="button"
-              id="add-sample-run-btn"
-              class="px-3.5 py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold active:scale-95 transition"
-            >
-              + Add Sample Run
-            </button>
-          </div>
-
-          <!-- Filter Pills -->
-          <div class="flex items-center gap-2 overflow-x-auto pb-1">
-            ${[
-              { id: 'active', label: 'In Play' },
-              { id: 'completed', label: 'Delivered' },
-              { id: 'all', label: 'All Runs' },
-            ].map((tab) => {
-              const active = state.runsFilter === tab.id;
-              return `
-                <button
-                  type="button"
-                  data-runs-filter="${tab.id}"
-                  class="runs-filter-btn px-4 py-2 rounded-full text-xs font-bold transition shrink-0 ${
-                    active ? 'bg-[#0F172A] text-white' : 'bg-white text-slate-600 border border-[#e2dfd5] hover:text-[#0F172A]'
-                  }"
-                >${tab.label}</button>
-              `;
-            }).join('')}
-          </div>
-
-          <!-- Run Cards or Empty State -->
-          ${
-            filtered.length === 0
-              ? `<div class="bg-white rounded-3xl p-8 border border-dashed border-slate-300 text-center">
-                   <h3 class="text-base font-bold text-[#0F172A]">No runs in this view</h3>
-                   <p class="text-sm text-slate-500 mt-1 mb-5">Book a drop or add a sample run to test the driver workflow.</p>
-                   <button type="button" id="empty-sample-btn" class="px-5 py-3 rounded-2xl bg-[#EA580C] hover:bg-orange-700 text-white text-sm font-bold active:scale-95 transition">
-                     + Add Sample Run
-                   </button>
-                 </div>`
-              : `<div class="space-y-3.5">${filtered.map(renderRunCard).join('')}</div>`
-          }
-        </div>
-      `;
-    }
-
-    function renderRunCard(run) {
-      const zone = ZONES.find((z) => z.id === run.zoneId) || ZONES[0];
-      const item = ITEM_TYPES.find((i) => i.id === run.itemId) || ITEM_TYPES[0];
-      const isPaid = Boolean(run.paidAtPickup);
-      const showPaymentGateWarn = state.paymentWarningRunId === run.id && !isPaid;
-
-      const statusMeta = {
-        open: { label: 'Open', cls: 'bg-amber-100 text-amber-900 border-amber-200' },
-        claimed: { label: 'Claimed', cls: 'bg-sky-100 text-sky-900 border-sky-200' },
-        out_for_delivery: { label: 'Out for Delivery', cls: 'bg-orange-100 text-orange-900 border-orange-200' },
-        delivered: { label: 'Delivered', cls: 'bg-emerald-100 text-emerald-900 border-emerald-200' },
-      }[run.status] || { label: 'Open', cls: 'bg-amber-100 text-amber-900 border-amber-200' };
-
-      const telHref = String(run.mobile || '').replace(/\s+/g, '');
-
-      return `
-        <article class="bg-white rounded-3xl p-5 border border-[#e5e2d8] shadow-sm">
-          <div class="flex items-start justify-between gap-2 mb-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs font-bold text-slate-500">${escapeHtml(run.id)}</span>
-                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusMeta.cls}">${statusMeta.label}</span>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#f7f5f0] text-[#0F172A] inline-flex items-center gap-1">
-                  <span class="w-2 h-2 rounded-full" style="background-color: ${zone.dotColor}"></span>
-                  ${escapeHtml(zone.name)}
-                </span>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(run.timing)}</span>
-              </div>
-              <h3 class="text-base font-extrabold text-[#0F172A] mt-1.5">${escapeHtml(run.customerName)}</h3>
-              <p class="text-xs text-slate-500 mt-0.5">
-                ${
-                  telHref
-                    ? `<a href="tel:${escapeHtml(telHref)}" class="text-[#EA580C] font-semibold hover:underline">${escapeHtml(run.mobile)}</a> · `
-                    : ''
-                }${formatTimeAgo(run.createdAt)}
-              </p>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="text-lg font-extrabold text-[#0F172A]">${formatMoney(run.fare)}</div>
-              <div class="text-[11px] font-semibold text-slate-500">${run.dropsCount} drop${run.dropsCount > 1 ? 's' : ''}</div>
-            </div>
-          </div>
-
-          <!-- Upfront Pay at Pickup Status Badge & Toggle -->
-          <div class="mb-3 rounded-2xl px-3.5 py-2.5 border flex items-center justify-between gap-2 ${
-            isPaid ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-amber-50 border-amber-300 text-amber-950'
-          }">
-            <span class="text-xs font-bold leading-snug">
-              ${isPaid ? `Paid at Pickup (${formatMoney(run.fare)})` : `Unpaid — Collect at Pickup (${formatMoney(run.fare)})`}
-            </span>
-            ${
-              isPaid
-                ? (run.status !== 'delivered'
-                    ? `<button type="button" data-toggle-paid="${run.id}" class="toggle-paid-btn text-xs font-semibold text-emerald-800 hover:text-rose-700 underline shrink-0">Undo</button>`
-                    : '')
-                : `<button type="button" data-toggle-paid="${run.id}" class="toggle-paid-btn shrink-0 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold active:scale-95 transition">
-                     Collect ${formatMoney(run.fare)} &amp; Mark Paid
-                   </button>`
-            }
-          </div>
-
-          ${
-            showPaymentGateWarn
-              ? `<div class="mb-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-800">
-                   Collect ${formatMoney(run.fare)} at pickup first before marking Out for Delivery or Delivered.
-                 </div>`
-              : ''
-          }
-
-          <!-- Run Details -->
-          <div class="space-y-2 text-sm rounded-2xl bg-[#fcfbf8] border border-[#ece9e0] p-3.5 mb-3.5">
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Pickup</span>
-              <span class="font-medium text-[#0F172A]">${escapeHtml(run.pickupAddress)}</span>
-            </div>
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Drop-off (${escapeHtml(zone.name)} · ${escapeHtml(zone.range)})</span>
-              <span class="font-medium text-[#0F172A]">${escapeHtml(run.dropoffAddress)}</span>
-            </div>
-            <div class="text-xs text-slate-600 pt-1 border-t border-[#ece9e0]">
-              Item: <strong class="text-[#0F172A]">${escapeHtml(item.title)}</strong>
-            </div>
-            ${run.notes ? `<p class="text-xs text-slate-600 italic">Notes: "${escapeHtml(run.notes)}"</p>` : ''}
-          </div>
-
-          <!-- Driver Action Controls + Send SMS Alert Button -->
-          <div class="flex flex-wrap items-center gap-2">
-            ${
-              run.status === 'open'
-                ? `<button type="button" data-advance-run="${run.id}" data-next-status="claimed" class="advance-run-btn flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition active:scale-[0.99]">Claim Run</button>`
-                : run.status === 'claimed'
-                ? `<button type="button" data-advance-run="${run.id}" data-next-status="out_for_delivery" class="advance-run-btn flex-1 min-w-[140px] py-2.5 px-4 rounded-xl ${isPaid ? 'bg-[#EA580C] hover:bg-orange-700 text-white' : 'bg-slate-200 text-slate-700'} text-xs sm:text-sm font-bold transition active:scale-[0.99]">Out for Delivery</button>`
-                : run.status === 'out_for_delivery'
-                ? `<button type="button" data-advance-run="${run.id}" data-next-status="delivered" class="advance-run-btn flex-1 min-w-[140px] py-2.5 px-4 rounded-xl ${isPaid ? 'bg-emerald-700 hover:bg-emerald-800 text-white' : 'bg-slate-200 text-slate-700'} text-xs sm:text-sm font-bold transition active:scale-[0.99]">Delivered</button>`
-                : `<button type="button" data-delete-run="${run.id}" class="delete-run-btn flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 text-xs sm:text-sm font-bold transition">Delete / Clear</button>`
-            }
-            <button
-              type="button"
-              data-sms-run="${run.id}"
-              class="send-sms-btn py-2.5 px-3.5 rounded-xl border border-[#e2dfd5] bg-[#fcfbf8] hover:bg-orange-50 hover:border-[#EA580C] text-[#0F172A] text-xs font-bold transition active:scale-95"
-            >
-              Send SMS Alert
-            </button>
-          </div>
-        </article>
-      `;
-    }
-
-    function attachEventListeners() {
-      // Logo uploader triggers
-      const fileInput = document.getElementById('logo-file-input');
-      const openLogoPicker = () => fileInput?.click();
-
-      document.getElementById('logo-upload-btn')?.addEventListener('click', openLogoPicker);
-      document.getElementById('set-logo-pill')?.addEventListener('click', openLogoPicker);
-      document.getElementById('change-logo-link')?.addEventListener('click', openLogoPicker);
-
-      document.getElementById('reset-logo-link')?.addEventListener('click', () => {
-        state.logoData = '';
-        saveLogoData('');
-        showToast('Logo reset.');
-        render();
-      });
-
-      // Capacity status toggle
-      document.getElementById('toggle-capacity-btn')?.addEventListener('click', () => {
-        state.capacityFull = !state.capacityFull;
-        saveCapacityFull(state.capacityFull);
-        showToast(
-          state.capacityFull ? 'Currently full — next run opens shortly' : 'Run open — booking now',
-          state.capacityFull ? 'warn' : 'success'
-        );
-        render();
-      });
-
-      // Navigation tab switching
-      document.getElementById('nav-book')?.addEventListener('click', () => {
-        state.activeTab = 'book';
-        saveActiveTab('book');
-        render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-
-      document.getElementById('nav-runs')?.addEventListener('click', () => {
-        state.activeTab = 'runs';
-        saveActiveTab('runs');
-        render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-
-      // Confirmation card helpers
-      document.getElementById('dismiss-confirm-btn')?.addEventListener('click', () => {
-        state.lastConfirmedRunId = '';
-        render();
-      });
-
-      document.getElementById('jump-to-runs-btn')?.addEventListener('click', () => {
-        state.activeTab = 'runs';
-        saveActiveTab('runs');
-        render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-
-      // Booking form controls
-      const formEl = document.getElementById('booking-form');
-      if (formEl) {
-        document.getElementById('customer-name')?.addEventListener('input', (e) => {
-          state.form.customerName = e.target.value;
-          state.form.error = '';
-        });
-        document.getElementById('customer-mobile')?.addEventListener('input', (e) => {
-          state.form.mobile = e.target.value;
-        });
-        document.getElementById('pickup-address')?.addEventListener('input', (e) => {
-          state.form.pickupAddress = e.target.value;
-          state.form.error = '';
-        });
-        document.getElementById('dropoff-address')?.addEventListener('input', (e) => {
-          state.form.dropoffAddress = e.target.value;
-          state.form.error = '';
-        });
-        document.getElementById('delivery-notes')?.addEventListener('input', (e) => {
-          state.form.notes = e.target.value;
-        });
-
-        document.getElementById('drops-minus')?.addEventListener('click', () => {
-          state.form.dropsCount = Math.max(1, state.form.dropsCount - 1);
-          render();
-        });
-        document.getElementById('drops-plus')?.addEventListener('click', () => {
-          state.form.dropsCount = Math.min(25, state.form.dropsCount + 1);
-          render();
-        });
-
-        document.querySelectorAll('.zone-card').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.form.zoneId = btn.getAttribute('data-zone-id') || 'green';
-            render();
-          });
-        });
-
-        document.querySelectorAll('.item-card').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.form.itemId = btn.getAttribute('data-item-id') || 'standard';
-            render();
-          });
-        });
-
-        document.querySelectorAll('.timing-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.form.timing = btn.getAttribute('data-timing') || 'On-Demand';
-            render();
-          });
-        });
-
-        formEl.addEventListener('submit', (e) => {
-          e.preventDefault();
-          const name = state.form.customerName.trim();
-          const pickup = state.form.pickupAddress.trim();
-          const dropoff = state.form.dropoffAddress.trim();
-
-          if (!name) {
-            state.form.error = 'Please enter a shop or customer name.';
-            render();
-            return;
-          }
-          if (!pickup) {
-            state.form.error = 'Please enter a pickup suburb and street address.';
-            render();
-            return;
-          }
-          if (!dropoff) {
-            state.form.error = 'Please enter a drop-off suburb and address.';
-            render();
-            return;
-          }
-
-          const newRun = {
-            id: 'RUN-' + Math.floor(1000 + Math.random() * 9000),
-            customerName: name,
-            mobile: state.form.mobile.trim(),
-            pickupAddress: pickup,
-            dropsCount: state.form.dropsCount,
-            zoneId: state.form.zoneId,
-            dropoffAddress: dropoff,
-            itemId: state.form.itemId,
-            timing: state.form.timing,
-            notes: state.form.notes.trim(),
-            fare: calculateFare(state.form.dropsCount, state.form.zoneId, state.form.itemId),
-            status: 'open',
-            paidAtPickup: false,
-            createdAt: new Date().toISOString(),
-          };
-
-          state.runs = [newRun, ...state.runs];
-          saveRuns(state.runs);
-          state.lastConfirmedRunId = newRun.id;
-
-          state.form = {
-            customerName: '',
-            mobile: '',
-            pickupAddress: '',
-            dropsCount: 1,
-            zoneId: 'green',
-            dropoffAddress: '',
-            itemId: 'standard',
-            timing: 'On-Demand',
-            notes: '',
-            error: '',
-          };
-
-          showToast(`Booked ${newRun.id} — collect ${formatMoney(newRun.fare)} at pickup`, 'success');
-          render();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-
-          // Open pre-filled SMS alert if driver number is configured
-          if (state.driverSmsNumber.trim()) {
-            setTimeout(() => triggerSmsAlert(newRun, false), 150);
-          }
-        });
+    document.getElementById('bookBtn').addEventListener('click', () => {
+      const pickup = document.getElementById('pickupInput').value.trim();
+      const dropoff = document.getElementById('dropoffInput').value.trim();
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      if (!pickup || !dropoff || !name || !phone) {
+        alert('Please fill in Pickup, Drop-off, Name, and Mobile Number.');
+        return;
       }
-
-      // Driver SMS Alert settings on Runs view
-      const smsInput = document.getElementById('driver-sms-input');
-      if (smsInput) {
-        smsInput.addEventListener('input', (e) => {
-          state.driverSmsDraft = e.target.value;
-        });
-      }
-
-      document.getElementById('use-default-sms-btn')?.addEventListener('click', () => {
-        state.driverSmsDraft = DEFAULT_DRIVER_MOBILE;
-        const saved = saveDriverSmsNumber(DEFAULT_DRIVER_MOBILE);
-        state.driverSmsNumber = saved;
-        showToast(`Driver SMS number set to ${saved}`, 'success');
-        render();
-      });
-
-      document.getElementById('save-driver-sms-btn')?.addEventListener('click', () => {
-        const currentInput = document.getElementById('driver-sms-input')?.value ?? state.driverSmsDraft;
-        const saved = saveDriverSmsNumber(currentInput);
-        state.driverSmsDraft = saved;
-        state.driverSmsNumber = saved;
-        if (saved) {
-          showToast(`Saved driver SMS number: ${saved}`, 'success');
-        } else {
-          showToast('Driver SMS number cleared.', 'warn');
-        }
-        render();
-      });
-
-      // Sample run creation
-      const addSampleRun = () => {
-        const tpl = SAMPLE_TEMPLATES[Math.floor(Math.random() * SAMPLE_TEMPLATES.length)];
-        const run = {
-          ...tpl,
-          id: 'RUN-' + Math.floor(1000 + Math.random() * 9000),
-          fare: calculateFare(tpl.dropsCount, tpl.zoneId, tpl.itemId),
-          status: 'open',
-          paidAtPickup: false,
-          createdAt: new Date().toISOString(),
-        };
-        state.runs = [run, ...state.runs];
-        saveRuns(state.runs);
-        showToast(`Added sample run ${run.id}`, 'success');
-        render();
+      const run = {
+        id: 'PBR-' + Math.floor(1000 + Math.random() * 9000),
+        name, phone, pickup, dropoff,
+        zone: state.zone,
+        item: state.item,
+        drops: state.drops,
+        timing: state.timing,
+        distanceKm: state.distanceKm,
+        notes: document.getElementById('custNotes').value.trim(),
+        total: calcTotal(),
+        paid: false
       };
+      state.runs.unshift(run);
+      localStorage.setItem('pbr_runs', JSON.stringify(state.runs));
 
-      document.getElementById('add-sample-run-btn')?.addEventListener('click', addSampleRun);
-      document.getElementById('empty-sample-btn')?.addEventListener('click', addSampleRun);
+      const href = buildSmsHref(run);
+      document.getElementById('manualSmsLink').href = href;
+      document.getElementById('confirmBox').classList.remove('hidden');
+      renderRuns();
+      window.location.href = href;
+    });
 
-      // Run filter pills
-      document.querySelectorAll('.runs-filter-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.runsFilter = btn.getAttribute('data-runs-filter') || 'active';
-          render();
-        });
-      });
+    // View switching
+    document.getElementById('openDriverBtn').addEventListener('click', () => {
+      document.getElementById('bookView').classList.add('hidden');
+      document.getElementById('driverView').classList.remove('hidden');
+      document.getElementById('driverSmsInput').value = state.driverSms;
+      renderRuns();
+    });
+    document.getElementById('backToBookBtn').addEventListener('click', () => {
+      document.getElementById('driverView').classList.add('hidden');
+      document.getElementById('bookView').classList.remove('hidden');
+      setTimeout(() => map.invalidateSize(), 150);
+    });
 
-      // Upfront payment collection toggle
-      document.querySelectorAll('.toggle-paid-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const runId = btn.getAttribute('data-toggle-paid');
-          let nowPaid = false;
-          let fare = 0;
-          state.runs = state.runs.map((r) => {
-            if (r.id !== runId) return r;
-            nowPaid = !r.paidAtPickup;
-            fare = r.fare;
-            return { ...r, paidAtPickup: nowPaid };
-          });
-          saveRuns(state.runs);
-          if (nowPaid && state.paymentWarningRunId === runId) {
-            state.paymentWarningRunId = '';
-          }
-          showToast(
-            nowPaid ? `Marked Paid (${formatMoney(fare)}) at Pickup` : 'Payment undone — collect at pickup',
-            nowPaid ? 'success' : 'warn'
-          );
-          render();
-        });
-      });
-
-      // Workflow progression with upfront payment gate
-      document.querySelectorAll('.advance-run-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const runId = btn.getAttribute('data-advance-run');
-          const nextStatus = btn.getAttribute('data-next-status');
-          const target = state.runs.find((r) => r.id === runId);
-          if (!target || !nextStatus) return;
-
-          if ((nextStatus === 'out_for_delivery' || nextStatus === 'delivered') && !target.paidAtPickup) {
-            state.paymentWarningRunId = runId;
-            showToast(`Collect ${formatMoney(target.fare)} at pickup before departing!`, 'warn');
-            render();
-            return;
-          }
-
-          state.runs = state.runs.map((r) => (r.id === runId ? { ...r, status: nextStatus } : r));
-          saveRuns(state.runs);
-          state.paymentWarningRunId = '';
-
-          const messages = {
-            claimed: 'Run claimed — collect upfront payment at pickup',
-            out_for_delivery: 'Run marked Out for Delivery',
-            delivered: 'Run marked Delivered!',
-          };
-          showToast(messages[nextStatus] || 'Run updated', 'success');
-          render();
-        });
-      });
-
-      // Delete completed run
-      document.querySelectorAll('.delete-run-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const runId = btn.getAttribute('data-delete-run');
-          state.runs = state.runs.filter((r) => r.id !== runId);
-          if (state.lastConfirmedRunId === runId) {
-            state.lastConfirmedRunId = '';
-          }
-          saveRuns(state.runs);
-          showToast(`Cleared ${runId}`);
-          render();
-        });
-      });
-
-      // Manual Send SMS Alert buttons
-      document.querySelectorAll('.send-sms-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const runId = btn.getAttribute('data-sms-run');
-          const run = state.runs.find((r) => r.id === runId);
-          if (run) {
-            triggerSmsAlert(run, true);
-          }
-        });
-      });
-    }
-
-    // Bind gallery logo picker once
-    document.getElementById('logo-file-input')?.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
+    // Driver controls
+    document.getElementById('toggleCapacityBtn').addEventListener('click', () => {
+      state.isOpen = !state.isOpen;
+      localStorage.setItem('pbr_isOpen', state.isOpen);
+      updateUI();
+    });
+    document.getElementById('saveDriverSmsBtn').addEventListener('click', () => {
+      state.driverSms = document.getElementById('driverSmsInput').value.trim() || '0466 597 400';
+      localStorage.setItem('pbr_driverSms', state.driverSms);
+      const msg = document.getElementById('driverSmsSavedMsg');
+      msg.classList.remove('hidden');
+      setTimeout(() => msg.classList.add('hidden'), 2000);
+    });
+    document.getElementById('quickFillSmsBtn').addEventListener('click', () => {
+      document.getElementById('driverSmsInput').value = '0466 597 400';
+    });
+    document.getElementById('clearRunsBtn').addEventListener('click', () => {
+      if (confirm('Clear all saved runs on this device?')) {
+        state.runs = [];
+        localStorage.removeItem('pbr_runs');
+        renderRuns();
+      }
+    });
+    document.getElementById('logoFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const result = String(reader.result || '');
-        if (result && saveLogoData(result)) {
-          state.logoData = result;
-          showToast('Logo saved!', 'success');
-          render();
-        }
-      };
-      reader.onerror = () => {
-        showToast('Could not read selected image.', 'warn');
+        localStorage.setItem('pbr_logo', reader.result);
+        loadLogo();
       };
       reader.readAsDataURL(file);
-      e.target.value = '';
+    });
+    document.getElementById('resetLogoBtn').addEventListener('click', () => {
+      localStorage.removeItem('pbr_logo');
+      loadLogo();
     });
 
-    document.addEventListener('DOMContentLoaded', () => {
-      render();
-    });
+    loadLogo();
+    updateUI();
+    renderRuns();
   </script>
 </body>
 </html>
-```
