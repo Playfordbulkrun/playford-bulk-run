@@ -78,7 +78,7 @@
         <div class="pt-3 border-t border-slate-200 space-y-3">
           <div>
             <label class="block text-sm font-bold text-slate-800 mb-1.5">Where is it going? (Type a stop)</label>
-            <input id="dropoffInput" type="text" placeholder="e.g. 112 Lewiston Rd, Lewiston SA"
+            <input id="dropoffInput" type="text" placeholder="e.g. Blanchetown SA"
               class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800" />
           </div>
 
@@ -128,7 +128,7 @@
                 <div class="text-[11px] text-slate-500">$18.00 stop (+$6)</div>
               </button>
               <button type="button" data-zone="rural" class="tap-card text-left p-2.5 rounded-xl border border-slate-200 transition">
-                <div class="text-xs font-bold text-slate-900">Rural • 12+ km</div>
+                <div class="text-xs font-bold text-slate-900">Rural • 12–20 km</div>
                 <div class="text-[11px] text-slate-500">$21.00 stop (+$9)</div>
               </button>
             </div>
@@ -283,11 +283,18 @@
 
   <script>
     const BASE_FARE = 12;
+    const MID_KM_START = 20;
+    const MID_KM_END = 40;
+    const MID_KM_RATE = 1.5;
+    const HIGH_KM_RATE = 2.0;
+
     const ZONE_RATES = {
       green: { label: 'Green (0–5 km)', add: 0 },
       yellow: { label: 'Yellow (5–8 km)', add: 3 },
       red: { label: 'Red (8–12 km)', add: 6 },
-      rural: { label: 'Rural (12+ km)', add: 9 }
+      rural: { label: 'Rural (12–20 km)', add: 9 },
+      mid: { label: 'Regional (20–40 km)', add: 9 },
+      long: { label: 'Long Run (40+ km)', add: 9 }
     };
     const ITEM_RATES = {
       standard: { label: 'Standard parcel', add: 0 },
@@ -352,8 +359,24 @@
       return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
     }
 
+    function getStopBaseAndZone(km, fallbackZone) {
+      if (km === null || km === undefined) {
+        const z = ZONE_RATES[fallbackZone] ? fallbackZone : 'green';
+        return { zone: z, distCharge: BASE_FARE + ZONE_RATES[z].add };
+      }
+      if (km <= 5) return { zone: 'green', distCharge: 12 };
+      if (km <= 8) return { zone: 'yellow', distCharge: 15 };
+      if (km <= 12) return { zone: 'red', distCharge: 18 };
+      if (km <= MID_KM_START) return { zone: 'rural', distCharge: 21 };
+
+      const midKm = Math.max(0, Math.min(km, MID_KM_END) - MID_KM_START);
+      const highKm = Math.max(0, km - MID_KM_END);
+      const distCharge = Number((21 + midKm * MID_KM_RATE + highKm * HIGH_KM_RATE).toFixed(2));
+      const zone = km <= MID_KM_END ? 'mid' : 'long';
+      return { zone, distCharge };
+    }
+
     async function lookupStopRoute(pickupAddr, dropoffAddr, fallbackZone) {
-      let zone = fallbackZone;
       let km = null;
       let coords = null;
       let geometry = null;
@@ -370,15 +393,13 @@
               km = routeData.routes[0].distance / 1000;
               geometry = routeData.routes[0].geometry;
               matched = true;
-              if (km <= 5) zone = 'green';
-              else if (km <= 8) zone = 'yellow';
-              else if (km <= 12) zone = 'red';
-              else zone = 'rural';
             }
           }
         } catch (_) {}
       }
-      return { zone, km, coords, geometry, matched };
+
+      const { zone, distCharge } = getStopBaseAndZone(km, fallbackZone);
+      return { zone, km, distCharge, coords, geometry, matched };
     }
 
     function getDiscountRate(dropCount) {
@@ -387,13 +408,19 @@
       return 0;
     }
 
+    function getStopPrice(stop) {
+      const base = stop.distCharge !== undefined
+        ? stop.distCharge
+        : (BASE_FARE + (ZONE_RATES[stop.zone] ? ZONE_RATES[stop.zone].add : 0));
+      return Number((base + ITEM_RATES[state.item].add).toFixed(2));
+    }
+
     function calcFareBreakdown() {
       const count = state.stops.length;
-      const itemAdd = ITEM_RATES[state.item].add;
-      const subtotal = state.stops.reduce((sum, s) => sum + BASE_FARE + ZONE_RATES[s.zone].add + itemAdd, 0);
+      const subtotal = Number(state.stops.reduce((sum, s) => sum + getStopPrice(s), 0).toFixed(2));
       const discountRate = getDiscountRate(count);
-      const discountAmt = subtotal * discountRate;
-      const total = subtotal - discountAmt;
+      const discountAmt = Number((subtotal * discountRate).toFixed(2));
+      const total = Number((subtotal - discountAmt).toFixed(2));
       return { count, subtotal, discountRate, discountAmt, total };
     }
 
@@ -407,9 +434,8 @@
         return;
       }
 
-      const itemAdd = ITEM_RATES[state.item].add;
       wrap.innerHTML = state.stops.map((s, idx) => {
-        const stopPrice = BASE_FARE + ZONE_RATES[s.zone].add + itemAdd;
+        const stopPrice = getStopPrice(s);
         const distLabel = s.km !== null ? `${s.km.toFixed(1)} km • ` : '';
         return `
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
@@ -495,7 +521,7 @@
     function buildSmsHref(run) {
       const cleanNum = (state.driverSms || '0466597400').replace(/\s+/g, '');
       const stopLines = run.stops.map((s, i) => {
-        const d = s.km !== null ? `${s.km.toFixed(1)} km, ` : '';
+        const d = s.km !== null && s.km !== undefined ? `${s.km.toFixed(1)} km, ` : '';
         return `${i + 1}. ${s.address} (${d}${ZONE_RATES[s.zone].label})${s.note ? ` [${s.note}]` : ''}`;
       });
       const msg = [
@@ -571,12 +597,15 @@
       document.getElementById('addStopBtn').disabled = true;
 
       const info = await lookupStopRoute(pickup, dropoff, state.zone);
-      state.zone = info.zone;
+      if (ZONE_RATES[info.zone] && ['green', 'yellow', 'red', 'rural'].includes(info.zone)) {
+        state.zone = info.zone;
+      }
       state.stops.push({
         address: dropoff,
         note,
         zone: info.zone,
         km: info.km,
+        distCharge: info.distCharge,
         coords: info.coords,
         geometry: info.geometry
       });
@@ -627,6 +656,7 @@
           note,
           zone: info.zone,
           km: info.km,
+          distCharge: info.distCharge,
           coords: info.coords,
           geometry: info.geometry
         });
@@ -657,7 +687,7 @@
       const run = {
         id: 'PBR-' + Math.floor(1000 + Math.random() * 9000),
         name, phone, pickup,
-        stops: state.stops.map(s => ({ address: s.address, note: s.note, zone: s.zone, km: s.km })),
+        stops: state.stops.map(s => ({ address: s.address, note: s.note, zone: s.zone, km: s.km, distCharge: s.distCharge })),
         item: state.item,
         timing: state.timing,
         discountPct: Math.round(discountRate * 100),
