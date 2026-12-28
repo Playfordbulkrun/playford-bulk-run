@@ -12,9 +12,9 @@
     .navy-bg { background: #141E30; }
     .orange-bg { background: #EA580C; }
     .orange-text { color: #EA580C; }
-    #map { height: 220px; width: 100%; border-radius: 14px; z-index: 1; }
+    #map { height: 200px; width: 100%; border-radius: 14px; z-index: 1; background: #E2E8F0; }
     .card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 18px; }
-    .tap-card.selected { border-color: #141E30; background: #F1F5F9; box-shadow: 0 0 0 1px #141E30; }
+    .tap-card.selected { border-color: #141E30; background: #F1F5F9; box-shadow: 0 0 0 2px #141E30; }
   </style>
 </head>
 <body class="min-h-screen pb-16">
@@ -46,79 +46,93 @@
     <section id="bookView" class="space-y-4">
       <div>
         <h2 class="text-3xl font-black tracking-tight text-slate-900">Book a drop</h2>
-        <p class="text-sm text-slate-600 mt-1">Add one or many drop-offs—auto-priced by road distance with bulk run discounts.</p>
+        <p class="text-base text-slate-600 mt-1">Type your stops below or upload a list. We’ll work out the price automatically.</p>
       </div>
 
       <!-- Policy banners -->
       <div class="space-y-2">
-        <div class="px-3.5 py-2.5 rounded-xl bg-lime-100 border border-lime-300 text-lime-950 text-xs font-semibold">
-          Zero Commission • Bulk Discount: 10% off 5–9 drops, 15% off 10+ drops
+        <div class="px-3.5 py-2.5 rounded-xl bg-lime-100 border border-lime-300 text-lime-950 text-sm font-semibold">
+          Bulk Discount: 10% off 5–9 drops • 15% off 10+ drops
         </div>
-        <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold">
-          Pay at Pickup: All deliveries are paid upfront when collected.
+        <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm font-semibold">
+          Pay at Pickup: Paid upfront when collected.
         </div>
-        <div id="fullWarning" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs font-semibold">
+        <div id="fullWarning" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm font-semibold">
           Currently full — next run opens shortly. You can still send a booking request below.
         </div>
       </div>
 
       <!-- Step 1: Pickup & Drop-offs -->
-      <div class="card p-4 space-y-3">
+      <div class="card p-4 space-y-4">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Pickup & Drop-offs</span>
-          <span id="stopsBadge" class="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full">0 stops added</span>
+          <span class="text-sm font-extrabold uppercase tracking-wider text-slate-700">1. Pickup & Drop-offs</span>
+          <span id="stopsBadge" class="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-full">0 stops added</span>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Pickup address</label>
+          <label class="block text-sm font-bold text-slate-800 mb-1.5">Where do we pick up from?</label>
           <input id="pickupInput" type="text" placeholder="e.g. 12 Main North Rd, Smithfield SA"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800" />
         </div>
 
-        <div class="pt-1 border-t border-slate-100 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-semibold text-slate-700">Add a drop-off address</label>
-            <label class="text-xs font-bold orange-text underline cursor-pointer">
-              Import CSV / TXT
-              <input id="csvFileInput" type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden" />
-            </label>
+        <div class="pt-3 border-t border-slate-200 space-y-3">
+          <div>
+            <label class="block text-sm font-bold text-slate-800 mb-1.5">Where is it going? (Type a stop)</label>
+            <input id="dropoffInput" type="text" placeholder="e.g. 112 Lewiston Rd, Lewiston SA"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800" />
           </div>
 
-          <input id="dropoffInput" type="text" placeholder="e.g. 112 Lewiston Rd, Lewiston SA"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+          <input id="stopNoteInput" type="text" placeholder="Optional note (e.g. leave on porch)"
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
 
-          <input id="stopNoteInput" type="text" placeholder="Optional note for this stop (e.g. leave on porch)"
-            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-800" />
+          <!-- TWO SIMPLE, CLEAR CHOICES -->
+          <div class="space-y-2.5 pt-1">
+            <button id="addStopBtn" type="button"
+              class="w-full py-3.5 rounded-xl navy-bg text-white text-base font-extrabold active:scale-[0.99] transition shadow-sm">
+              + Add Stop to Run
+            </button>
 
-          <!-- Zone selector for current stop (auto-set by map, or tap manually) -->
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Stop Zone (auto-set by map or tap manually)</p>
-            <div class="grid grid-cols-2 gap-1.5" id="zoneGrid">
-              <button type="button" data-zone="green" class="tap-card selected text-left p-2 rounded-xl border border-slate-200 transition">
+            <div class="flex items-center gap-3">
+              <div class="h-px bg-slate-200 flex-1"></div>
+              <span class="text-xs font-bold text-slate-400 uppercase">OR</span>
+              <div class="h-px bg-slate-200 flex-1"></div>
+            </div>
+
+            <label class="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl border-2 border-slate-800 bg-white text-slate-900 text-base font-extrabold cursor-pointer active:scale-[0.99] transition">
+              <span>Upload a List (CSV / TXT)</span>
+              <input id="csvFileInput" type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden" />
+            </label>
+            <p class="text-xs text-slate-500 text-center">One drop-off address per line (or <code>Address, Note</code>).</p>
+          </div>
+
+          <p id="routeStatus" class="text-sm font-semibold hidden"></p>
+
+          <!-- Collapsible Manual Zone Fallback -->
+          <div class="pt-1 text-center">
+            <button id="toggleZonesBtn" type="button" class="text-xs font-semibold text-slate-500 underline">
+              Or pick zone manually
+            </button>
+          </div>
+          <div id="manualZoneWrap" class="hidden pt-1">
+            <div class="grid grid-cols-2 gap-2" id="zoneGrid">
+              <button type="button" data-zone="green" class="tap-card selected text-left p-2.5 rounded-xl border border-slate-200 transition">
                 <div class="text-xs font-bold text-slate-900">Green • 0–5 km</div>
                 <div class="text-[11px] text-slate-500">$12.00 stop</div>
               </button>
-              <button type="button" data-zone="yellow" class="tap-card text-left p-2 rounded-xl border border-slate-200 transition">
+              <button type="button" data-zone="yellow" class="tap-card text-left p-2.5 rounded-xl border border-slate-200 transition">
                 <div class="text-xs font-bold text-slate-900">Yellow • 5–8 km</div>
                 <div class="text-[11px] text-slate-500">$15.00 stop (+$3)</div>
               </button>
-              <button type="button" data-zone="red" class="tap-card text-left p-2 rounded-xl border border-slate-200 transition">
+              <button type="button" data-zone="red" class="tap-card text-left p-2.5 rounded-xl border border-slate-200 transition">
                 <div class="text-xs font-bold text-slate-900">Red • 8–12 km</div>
                 <div class="text-[11px] text-slate-500">$18.00 stop (+$6)</div>
               </button>
-              <button type="button" data-zone="rural" class="tap-card text-left p-2 rounded-xl border border-slate-200 transition">
+              <button type="button" data-zone="rural" class="tap-card text-left p-2.5 rounded-xl border border-slate-200 transition">
                 <div class="text-xs font-bold text-slate-900">Rural • 12+ km</div>
                 <div class="text-[11px] text-slate-500">$21.00 stop (+$9)</div>
               </button>
             </div>
           </div>
-
-          <button id="addStopBtn" type="button"
-            class="w-full py-2.5 rounded-xl navy-bg text-white text-sm font-bold active:scale-[0.99] transition">
-            Calculate & Add Drop-Off to Run
-          </button>
-
-          <p id="routeStatus" class="text-xs text-slate-500 hidden"></p>
         </div>
 
         <!-- Added Stops List -->
@@ -127,75 +141,74 @@
         <!-- Map -->
         <div class="pt-1">
           <div id="map"></div>
-          <p class="text-[11px] text-slate-400 mt-1.5">CSV/TXT tip: put one drop-off address per line (or <code>Address, Note</code>).</p>
         </div>
       </div>
 
       <!-- Step 2: Item Type -->
       <div class="card p-4 space-y-3">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Item Type (per stop)</span>
+        <span class="text-sm font-extrabold uppercase tracking-wider text-slate-700">2. Item Type (per stop)</span>
 
         <div class="space-y-2" id="itemList">
-          <button type="button" data-item="standard" class="tap-card selected w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 text-left">
+          <button type="button" data-item="standard" class="tap-card selected w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-left">
             <div>
-              <div class="text-sm font-bold text-slate-900">Standard parcel / bag</div>
+              <div class="text-base font-bold text-slate-900">Standard parcel / bag</div>
               <div class="text-xs text-slate-500">Under 15 kg, one-trip carry</div>
             </div>
-            <span class="text-xs font-bold text-emerald-700">Included</span>
+            <span class="text-xs font-bold text-emerald-700 shrink-0 ml-2">Included</span>
           </button>
-          <button type="button" data-item="heavy" class="tap-card w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 text-left">
+          <button type="button" data-item="heavy" class="tap-card w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-left">
             <div>
-              <div class="text-sm font-bold text-slate-900">Heavy pet food / feed sack</div>
+              <div class="text-base font-bold text-slate-900">Heavy pet food / feed sack</div>
               <div class="text-xs text-slate-500">15–20 kg+ per bag</div>
             </div>
-            <span class="text-xs font-bold text-slate-700">+$4.00 / stop</span>
+            <span class="text-xs font-bold text-slate-700 shrink-0 ml-2">+$4.00 / stop</span>
           </button>
-          <button type="button" data-item="bulky" class="tap-card w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 text-left">
+          <button type="button" data-item="bulky" class="tap-card w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-left">
             <div>
-              <div class="text-sm font-bold text-slate-900">Bulky / trade item</div>
+              <div class="text-base font-bold text-slate-900">Bulky / trade item</div>
               <div class="text-xs text-slate-500">Battery, 20L drum, rotors, two-hand carry</div>
             </div>
-            <span class="text-xs font-bold text-slate-700">+$7.00 / stop</span>
+            <span class="text-xs font-bold text-slate-700 shrink-0 ml-2">+$7.00 / stop</span>
           </button>
         </div>
       </div>
 
       <!-- Step 3: Your Details -->
       <div class="card p-4 space-y-3">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Your Details</span>
+        <span class="text-sm font-extrabold uppercase tracking-wider text-slate-700">3. Your Details</span>
         <input id="custName" type="text" placeholder="Your name or shop name"
-          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800" />
         <input id="custPhone" type="tel" placeholder="Your mobile number"
-          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800" />
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" data-timing="On-Demand" class="timing-btn tap-card selected py-2 rounded-xl border border-slate-200 text-xs font-bold">On-Demand</button>
-          <button type="button" data-timing="Scheduled Bulk Run" class="timing-btn tap-card py-2 rounded-xl border border-slate-200 text-xs font-bold">Scheduled Bulk Run</button>
+          <button type="button" data-timing="On-Demand" class="timing-btn tap-card selected py-3 rounded-xl border border-slate-200 text-sm font-bold">On-Demand</button>
+          <button type="button" data-timing="Scheduled Bulk Run" class="timing-btn tap-card py-3 rounded-xl border border-slate-200 text-sm font-bold">Scheduled Run</button>
         </div>
         <textarea id="custNotes" rows="2" placeholder="Overall run notes (gate codes, pickup instructions, etc.)"
-          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800"></textarea>
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800"></textarea>
       </div>
 
       <!-- Total & Submit -->
       <div class="card p-4 navy-bg text-white space-y-3">
         <div class="flex items-end justify-between gap-2">
           <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Estimated Total (Pay at Pickup)</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-300">Estimated Total (Pay at Pickup)</div>
             <div id="fareSummary" class="text-xs text-slate-300 mt-0.5">Add at least 1 drop-off above</div>
             <div id="discountLine" class="text-xs font-bold text-lime-300 mt-0.5 hidden"></div>
           </div>
           <div id="totalFare" class="text-3xl font-black text-lime-400">$0.00</div>
         </div>
         <button id="bookBtn" type="button"
-          class="w-full py-3.5 rounded-xl orange-bg text-white text-sm font-extrabold active:scale-[0.99] transition">
+          class="w-full py-4 rounded-xl orange-bg text-white text-base font-extrabold active:scale-[0.99] transition">
           Book Run via SMS — Pay at Pickup
         </button>
       </div>
 
       <!-- Confirmation -->
       <div id="confirmBox" class="hidden card p-4 border-emerald-300 bg-emerald-50 space-y-2">
-        <div class="text-sm font-extrabold text-emerald-900">Booking saved & ready to text!</div>
-        <p class="text-xs text-emerald-800">If your SMS app didn't open automatically, tap below to send your booking details.</p>
-        <a id="manualSmsLink" href="#" class="block text-center w-full py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-bold">
+        <div class="text-base font-extrabold text-emerald-900">Booking saved & ready to text!</div>
+        <p class="text-sm text-emerald-800">If your SMS app didn't open automatically, tap below to send your booking details.</p>
+        <a id="manualSmsLink" href="#" class="block text-center w-full py-3 rounded-xl bg-emerald-700 text-white text-base font-bold">
           Send SMS Alert
         </a>
       </div>
@@ -297,6 +310,8 @@
       maxZoom: 18,
       attribution: '&copy; OpenStreetMap'
     }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 300);
+
     let routeLayers = [];
     let markers = [];
 
@@ -397,14 +412,14 @@
         const stopPrice = BASE_FARE + ZONE_RATES[s.zone].add + itemAdd;
         const distLabel = s.km !== null ? `${s.km.toFixed(1)} km • ` : '';
         return `
-          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-xs font-extrabold text-slate-900 truncate">#${idx + 1}: ${s.address}</div>
-              <div class="text-[11px] text-slate-600">${distLabel}${ZONE_RATES[s.zone].label}${s.note ? ` • "${s.note}"` : ''}</div>
+              <div class="text-sm font-extrabold text-slate-900 truncate">#${idx + 1}: ${s.address}</div>
+              <div class="text-xs text-slate-600">${distLabel}${ZONE_RATES[s.zone].label}${s.note ? ` • "${s.note}"` : ''}</div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <span class="text-xs font-extrabold text-slate-900">$${stopPrice.toFixed(2)}</span>
-              <button type="button" onclick="removeStop(${idx})" class="text-xs font-bold text-red-600 px-1.5">✕</button>
+              <span class="text-sm font-extrabold text-slate-900">$${stopPrice.toFixed(2)}</span>
+              <button type="button" onclick="removeStop(${idx})" class="text-sm font-bold text-red-600 px-2 py-0.5">✕</button>
             </div>
           </div>
         `;
@@ -517,7 +532,7 @@
           </div>
           <div class="text-xs text-slate-700"><strong>Pickup:</strong> ${r.pickup}</div>
           <div class="text-xs text-slate-700 space-y-0.5">
-            ${r.stops.map((s, i) => `<div>#${i + 1}${s.address} <span class="text-slate-500">(${ZONE_RATES[s.zone].label})</span></div>`).join('')}
+            ${r.stops.map((s, i) => `<div>#${i + 1} ${s.address} <span class="text-slate-500">(${ZONE_RATES[s.zone].label})</span></div>`).join('')}
           </div>
           <div class="flex flex-wrap gap-2 pt-1">
             <button onclick="togglePaid(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold ${r.paid ? 'bg-slate-200 text-slate-800' : 'bg-amber-500 text-white'}">
@@ -535,7 +550,10 @@
       renderRuns();
     };
 
-    // Add single stop
+    document.getElementById('toggleZonesBtn').addEventListener('click', () => {
+      document.getElementById('manualZoneWrap').classList.toggle('hidden');
+    });
+
     document.getElementById('addStopBtn').addEventListener('click', async () => {
       const pickup = document.getElementById('pickupInput').value.trim();
       const dropoff = document.getElementById('dropoffInput').value.trim();
@@ -543,5 +561,172 @@
       const status = document.getElementById('routeStatus');
 
       if (!dropoff) {
-        status.textContent = 'Enter a drop-off address first.';
-        status.className = 'text-xs text-red-600 font-semibold';
+        status.textContent = 'Type a drop-off address first.';
+        status.className = 'text-sm font-semibold text-red-600 text-center';
+        return;
+      }
+
+      status.textContent = 'Working out road distance...';
+      status.className = 'text-sm font-semibold text-slate-600 text-center';
+      document.getElementById('addStopBtn').disabled = true;
+
+      const info = await lookupStopRoute(pickup, dropoff, state.zone);
+      state.zone = info.zone;
+      state.stops.push({
+        address: dropoff,
+        note,
+        zone: info.zone,
+        km: info.km,
+        coords: info.coords,
+        geometry: info.geometry
+      });
+
+      document.getElementById('dropoffInput').value = '';
+      document.getElementById('stopNoteInput').value = '';
+      status.textContent = info.matched
+        ? `Added! (${info.km.toFixed(1)} km → ${ZONE_RATES[info.zone].label})`
+        : `Added using ${ZONE_RATES[info.zone].label}.`;
+      status.className = 'text-sm font-semibold text-emerald-700 text-center';
+      document.getElementById('addStopBtn').disabled = false;
+
+      redrawMap();
+      updateUI();
+    });
+
+    document.getElementById('csvFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const pickup = document.getElementById('pickupInput').value.trim();
+      const status = document.getElementById('routeStatus');
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      if (!lines.length) {
+        status.textContent = 'That file looked empty.';
+        status.className = 'text-sm font-semibold text-amber-700 text-center';
+        return;
+      }
+
+      status.className = 'text-sm font-semibold text-slate-600 text-center';
+      for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].split(',');
+        let address = lines[i];
+        let note = '';
+        if (parts.length >= 2 && !/^\s*\d+\s+[A-Za-z]+\s+(Rd|St|Ave|Dr|Cres|Cl|Way|Blvd|Pde|Ct|Pl|Tce)\b/i.test(parts[1])) {
+          const first = parts[0].trim();
+          const rest = parts.slice(1).join(',').trim();
+          if (first && rest && !/^(sa|south australia)$/i.test(rest)) {
+            address = first;
+            note = rest;
+          }
+        }
+        status.textContent = `Uploading & pricing stop ${i + 1} of ${lines.length}...`;
+        const info = await lookupStopRoute(pickup, address, state.zone);
+        state.stops.push({
+          address,
+          note,
+          zone: info.zone,
+          km: info.km,
+          coords: info.coords,
+          geometry: info.geometry
+        });
+        redrawMap();
+        updateUI();
+        await new Promise(r => setTimeout(r, 350));
+      }
+
+      status.textContent = `Uploaded ${lines.length} stop(s) and worked out your price!`;
+      status.className = 'text-sm font-semibold text-emerald-700 text-center';
+      e.target.value = '';
+    });
+
+    document.querySelectorAll('#zoneGrid button').forEach(btn => btn.addEventListener('click', () => { state.zone = btn.dataset.zone; updateUI(); }));
+    document.querySelectorAll('#itemList button').forEach(btn => btn.addEventListener('click', () => { state.item = btn.dataset.item; updateUI(); }));
+    document.querySelectorAll('.timing-btn').forEach(btn => btn.addEventListener('click', () => { state.timing = btn.dataset.timing; updateUI(); }));
+
+    document.getElementById('bookBtn').addEventListener('click', () => {
+      const pickup = document.getElementById('pickupInput').value.trim();
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      if (!pickup || !name || !phone || !state.stops.length) {
+        alert('Please enter Pickup address, at least 1 drop-off stop, Your Name, and Mobile Number.');
+        return;
+      }
+
+      const { discountRate, total } = calcFareBreakdown();
+      const run = {
+        id: 'PBR-' + Math.floor(1000 + Math.random() * 9000),
+        name, phone, pickup,
+        stops: state.stops.map(s => ({ address: s.address, note: s.note, zone: s.zone, km: s.km })),
+        item: state.item,
+        timing: state.timing,
+        discountPct: Math.round(discountRate * 100),
+        notes: document.getElementById('custNotes').value.trim(),
+        total,
+        paid: false
+      };
+      state.runs.unshift(run);
+      localStorage.setItem('pbr_runs', JSON.stringify(state.runs));
+
+      const href = buildSmsHref(run);
+      document.getElementById('manualSmsLink').href = href;
+      document.getElementById('confirmBox').classList.remove('hidden');
+      renderRuns();
+      window.location.href = href;
+    });
+
+    document.getElementById('openDriverBtn').addEventListener('click', () => {
+      document.getElementById('bookView').classList.add('hidden');
+      document.getElementById('driverView').classList.remove('hidden');
+      document.getElementById('driverSmsInput').value = state.driverSms;
+      renderRuns();
+    });
+    document.getElementById('backToBookBtn').addEventListener('click', () => {
+      document.getElementById('driverView').classList.add('hidden');
+      document.getElementById('bookView').classList.remove('hidden');
+      setTimeout(() => map.invalidateSize(), 150);
+    });
+
+    document.getElementById('toggleCapacityBtn').addEventListener('click', () => {
+      state.isOpen = !state.isOpen;
+      localStorage.setItem('pbr_isOpen', state.isOpen);
+      updateUI();
+    });
+    document.getElementById('saveDriverSmsBtn').addEventListener('click', () => {
+      state.driverSms = document.getElementById('driverSmsInput').value.trim() || '0466 597 400';
+      localStorage.setItem('pbr_driverSms', state.driverSms);
+      const msg = document.getElementById('driverSmsSavedMsg');
+      msg.classList.remove('hidden');
+      setTimeout(() => msg.classList.add('hidden'), 2000);
+    });
+    document.getElementById('quickFillSmsBtn').addEventListener('click', () => {
+      document.getElementById('driverSmsInput').value = '0466 597 400';
+    });
+    document.getElementById('clearRunsBtn').addEventListener('click', () => {
+      if (confirm('Clear all saved runs on this device?')) {
+        state.runs = [];
+        localStorage.removeItem('pbr_runs');
+        renderRuns();
+      }
+    });
+    document.getElementById('logoFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        localStorage.setItem('pbr_logo', reader.result);
+        loadLogo();
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('resetLogoBtn').addEventListener('click', () => {
+      localStorage.removeItem('pbr_logo');
+      loadLogo();
+    });
+
+    loadLogo();
+    updateUI();
+    renderRuns();
+  </script>
+</body>
+</html>
