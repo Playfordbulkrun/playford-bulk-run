@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Playford’s Bulk Run — Local Delivery</title>
+  <title>DUDE — Down Under Delivery Express</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -24,14 +24,14 @@
     <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
-          <img id="headerLogo" alt="Playford's Bulk Run" class="w-full h-full object-contain hidden" />
-          <span id="logoFallback" class="text-[11px] font-black tracking-tight text-slate-900">PBR</span>
+          <img id="headerLogo" alt="DUDE - Down Under Delivery Express" class="w-full h-full object-contain hidden" />
+          <span id="logoFallback" class="text-xs font-black tracking-tight text-slate-900">DUDE</span>
         </div>
         <div class="min-w-0">
           <h1 class="text-base font-extrabold leading-tight truncate text-slate-900">
-            Playford’s <span class="orange-text">Bulk Run</span>
+            Down Under <span class="orange-text">Delivery Express</span>
           </h1>
-          <p class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase truncate">Northern Adelaide • SA</p>
+          <p class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase truncate">DUDE • South Australia</p>
         </div>
       </div>
       <div id="statusBadge" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -78,11 +78,11 @@
         <div class="pt-3 border-t border-slate-200 space-y-3">
           <div>
             <label class="block text-sm font-bold text-slate-800 mb-1.5">Where is it going? (Type a stop)</label>
-            <input id="dropoffInput" type="text" placeholder="e.g. Blanchetown SA"
+            <input id="dropoffInput" type="text" placeholder="e.g. Kapunda SA or local address"
               class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800" />
           </div>
 
-          <input id="stopNoteInput" type="text" placeholder="Optional note (e.g. leave on porch)"
+          <input id="stopNoteInput" type="text" placeholder="Optional note (e.g. 2x 20kg Black Hawk, leave on porch)"
             class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
 
           <!-- TWO SIMPLE, CLEAR CHOICES -->
@@ -144,32 +144,39 @@
         </div>
       </div>
 
-      <!-- Step 2: Item Type -->
+      <!-- Step 2: Item Type & Extra Bags -->
       <div class="card p-4 space-y-3">
-        <span class="text-sm font-extrabold uppercase tracking-wider text-slate-700">2. Item Type (per stop)</span>
+        <span class="text-sm font-extrabold uppercase tracking-wider text-slate-700">2. Item Type & Weight</span>
 
         <div class="space-y-2" id="itemList">
           <button type="button" data-item="standard" class="tap-card selected w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-left">
             <div>
-              <div class="text-base font-bold text-slate-900">Standard parcel / bag</div>
-              <div class="text-xs text-slate-500">Under 15 kg, one-trip carry</div>
+              <div class="text-base font-bold text-slate-900">Standard parcel / bag (up to 20 kg)</div>
+              <div class="text-xs text-slate-500">Covers parcels, groceries & 1st 20 kg bag (e.g. Black Hawk)</div>
             </div>
             <span class="text-xs font-bold text-emerald-700 shrink-0 ml-2">Included</span>
           </button>
-          <button type="button" data-item="heavy" class="tap-card w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-left">
-            <div>
-              <div class="text-base font-bold text-slate-900">Heavy pet food / feed sack</div>
-              <div class="text-xs text-slate-500">15–20 kg+ per bag</div>
-            </div>
-            <span class="text-xs font-bold text-slate-700 shrink-0 ml-2">+$4.00 / stop</span>
-          </button>
+
           <button type="button" data-item="bulky" class="tap-card w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-left">
             <div>
               <div class="text-base font-bold text-slate-900">Bulky / trade item</div>
-              <div class="text-xs text-slate-500">Battery, 20L drum, rotors, two-hand carry</div>
+              <div class="text-xs text-slate-500">Battery, 20L drum, rotors, awkward two-hand carry</div>
             </div>
             <span class="text-xs font-bold text-slate-700 shrink-0 ml-2">+$7.00 / stop</span>
           </button>
+        </div>
+
+        <!-- Extra Heavy Bags Counter -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-slate-900">Extra heavy bags (20 kg+)</div>
+            <div class="text-xs text-slate-500">+$4.00 per extra bag on top of the 1st bag</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="extraBagMinus" type="button" class="w-9 h-9 rounded-lg border border-slate-300 bg-white text-lg font-black text-slate-800 active:scale-95">−</button>
+            <span id="extraBagCount" class="w-7 text-center text-base font-black text-slate-900">0</span>
+            <button id="extraBagPlus" type="button" class="w-9 h-9 rounded-lg navy-bg text-lg font-black text-white active:scale-95">+</button>
+          </div>
         </div>
       </div>
 
@@ -194,6 +201,7 @@
           <div>
             <div class="text-xs font-semibold uppercase tracking-wider text-slate-300">Estimated Total (Pay at Pickup)</div>
             <div id="fareSummary" class="text-xs text-slate-300 mt-0.5">Add at least 1 drop-off above</div>
+            <div id="extraBagLine" class="text-xs font-semibold text-amber-300 mt-0.5 hidden"></div>
             <div id="discountLine" class="text-xs font-bold text-lime-300 mt-0.5 hidden"></div>
           </div>
           <div id="totalFare" class="text-3xl font-black text-lime-400">$0.00</div>
@@ -225,7 +233,7 @@
     <section id="driverView" class="hidden space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-2xl font-black text-slate-900">Driver Panel</h2>
+          <h2 class="text-2xl font-black text-slate-900">DUDE Driver Panel</h2>
           <p class="text-xs text-slate-500">Manage runs, logo, status, and SMS alert number.</p>
         </div>
         <button id="backToBookBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
@@ -287,6 +295,7 @@
     const MID_KM_END = 40;
     const MID_KM_RATE = 1.5;
     const HIGH_KM_RATE = 2.0;
+    const EXTRA_BAG_FEE = 4;
 
     const ZONE_RATES = {
       green: { label: 'Green (0–5 km)', add: 0 },
@@ -297,19 +306,19 @@
       long: { label: 'Long Run (40+ km)', add: 9 }
     };
     const ITEM_RATES = {
-      standard: { label: 'Standard parcel', add: 0 },
-      heavy: { label: 'Heavy pet food', add: 4 },
+      standard: { label: 'Standard (up to 20 kg)', add: 0 },
       bulky: { label: 'Bulky / trade item', add: 7 }
     };
 
     let state = {
       zone: 'green',
       item: 'standard',
+      extraBags: 0,
       timing: 'On-Demand',
       stops: [],
-      isOpen: localStorage.getItem('pbr_isOpen') !== 'false',
-      driverSms: localStorage.getItem('pbr_driverSms') || '0466 597 400',
-      runs: JSON.parse(localStorage.getItem('pbr_runs') || '[]')
+      isOpen: localStorage.getItem('dude_isOpen') !== 'false',
+      driverSms: localStorage.getItem('dude_driverSms') || '0466 597 400',
+      runs: JSON.parse(localStorage.getItem('dude_runs') || '[]')
     };
 
     const map = L.map('map').setView([-34.687, 138.685], 11);
@@ -417,11 +426,12 @@
 
     function calcFareBreakdown() {
       const count = state.stops.length;
-      const subtotal = Number(state.stops.reduce((sum, s) => sum + getStopPrice(s), 0).toFixed(2));
+      const stopsSubtotal = Number(state.stops.reduce((sum, s) => sum + getStopPrice(s), 0).toFixed(2));
+      const extraBagTotal = state.extraBags * EXTRA_BAG_FEE;
       const discountRate = getDiscountRate(count);
-      const discountAmt = Number((subtotal * discountRate).toFixed(2));
-      const total = Number((subtotal - discountAmt).toFixed(2));
-      return { count, subtotal, discountRate, discountAmt, total };
+      const discountAmt = Number((stopsSubtotal * discountRate).toFixed(2));
+      const total = Number((stopsSubtotal - discountAmt + extraBagTotal).toFixed(2));
+      return { count, stopsSubtotal, extraBagTotal, discountRate, discountAmt, total };
     }
 
     function renderStops() {
@@ -469,14 +479,23 @@
         btn.classList.toggle('selected', btn.dataset.timing === state.timing);
       });
 
+      document.getElementById('extraBagCount').textContent = state.extraBags;
       renderStops();
 
-      const { count, subtotal, discountRate, discountAmt, total } = calcFareBreakdown();
+      const { count, stopsSubtotal, extraBagTotal, discountRate, discountAmt, total } = calcFareBreakdown();
       document.getElementById('totalFare').textContent = `$${total.toFixed(2)}`;
+
+      const bagEl = document.getElementById('extraBagLine');
+      if (state.extraBags > 0) {
+        bagEl.textContent = `Extra heavy bags (${state.extraBags} × $${EXTRA_BAG_FEE}): +$${extraBagTotal.toFixed(2)}`;
+        bagEl.classList.remove('hidden');
+      } else {
+        bagEl.classList.add('hidden');
+      }
 
       const discEl = document.getElementById('discountLine');
       if (count > 0 && discountRate > 0) {
-        discEl.textContent = `Bulk discount (${Math.round(discountRate * 100)}% off $${subtotal.toFixed(2)}): -$${discountAmt.toFixed(2)}`;
+        discEl.textContent = `Bulk discount (${Math.round(discountRate * 100)}% off $${stopsSubtotal.toFixed(2)}): -$${discountAmt.toFixed(2)}`;
         discEl.classList.remove('hidden');
       } else {
         discEl.classList.add('hidden');
@@ -497,7 +516,7 @@
         toggleBtn.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
       } else {
         badge.textContent = '● Full';
-        badge.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300';
+        badge.className = 'shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300';
         fullWarn.classList.remove('hidden');
         toggleBtn.textContent = '● Currently Full (Tap to Open)';
         toggleBtn.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900';
@@ -505,7 +524,7 @@
     }
 
     function loadLogo() {
-      const saved = localStorage.getItem('pbr_logo');
+      const saved = localStorage.getItem('dude_logo');
       const img = document.getElementById('headerLogo');
       const fb = document.getElementById('logoFallback');
       if (saved) {
@@ -525,12 +544,13 @@
         return `${i + 1}. ${s.address} (${d}${ZONE_RATES[s.zone].label})${s.note ? ` [${s.note}]` : ''}`;
       });
       const msg = [
-        `PLAYFORD'S BULK RUN - NEW BOOKING (${run.id})`,
+        `DUDE (Down Under Delivery Express) - NEW BOOKING (${run.id})`,
         `From: ${run.name} (${run.phone})`,
         `Pickup: ${run.pickup}`,
         `STOPS (${run.stops.length}):`,
         ...stopLines,
         `Item: ${ITEM_RATES[run.item].label}`,
+        run.extraBags > 0 ? `Extra Heavy Bags (20kg+): ${run.extraBags} (+$${(run.extraBags * EXTRA_BAG_FEE).toFixed(2)})` : null,
         `Timing: ${run.timing}`,
         run.discountPct > 0 ? `Bulk Discount: ${run.discountPct}% off` : null,
         run.notes ? `Notes: ${run.notes}` : null,
@@ -550,7 +570,7 @@
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="text-sm font-extrabold text-slate-900">${r.name} • $${r.total.toFixed(2)} (${r.stops.length} drops)</div>
-              <div class="text-[11px] text-slate-500">${r.id} • ${r.timing}</div>
+              <div class="text-[11px] text-slate-500">${r.id} • ${r.timing}${r.extraBags > 0 ? ` • +${r.extraBags} extra bag(s)` : ''}</div>
             </div>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
               ${r.paid ? 'Paid' : 'Unpaid'}
@@ -572,9 +592,20 @@
 
     window.togglePaid = function(idx) {
       state.runs[idx].paid = !state.runs[idx].paid;
-      localStorage.setItem('pbr_runs', JSON.stringify(state.runs));
+      localStorage.setItem('dude_runs', JSON.stringify(state.runs));
       renderRuns();
     };
+
+    document.getElementById('extraBagMinus').addEventListener('click', () => {
+      if (state.extraBags > 0) {
+        state.extraBags--;
+        updateUI();
+      }
+    });
+    document.getElementById('extraBagPlus').addEventListener('click', () => {
+      state.extraBags++;
+      updateUI();
+    });
 
     document.getElementById('toggleZonesBtn').addEventListener('click', () => {
       document.getElementById('manualZoneWrap').classList.toggle('hidden');
@@ -685,10 +716,11 @@
 
       const { discountRate, total } = calcFareBreakdown();
       const run = {
-        id: 'PBR-' + Math.floor(1000 + Math.random() * 9000),
+        id: 'DUDE-' + Math.floor(1000 + Math.random() * 9000),
         name, phone, pickup,
         stops: state.stops.map(s => ({ address: s.address, note: s.note, zone: s.zone, km: s.km, distCharge: s.distCharge })),
         item: state.item,
+        extraBags: state.extraBags,
         timing: state.timing,
         discountPct: Math.round(discountRate * 100),
         notes: document.getElementById('custNotes').value.trim(),
@@ -696,7 +728,7 @@
         paid: false
       };
       state.runs.unshift(run);
-      localStorage.setItem('pbr_runs', JSON.stringify(state.runs));
+      localStorage.setItem('dude_runs', JSON.stringify(state.runs));
 
       const href = buildSmsHref(run);
       document.getElementById('manualSmsLink').href = href;
@@ -719,12 +751,12 @@
 
     document.getElementById('toggleCapacityBtn').addEventListener('click', () => {
       state.isOpen = !state.isOpen;
-      localStorage.setItem('pbr_isOpen', state.isOpen);
+      localStorage.setItem('dude_isOpen', state.isOpen);
       updateUI();
     });
     document.getElementById('saveDriverSmsBtn').addEventListener('click', () => {
       state.driverSms = document.getElementById('driverSmsInput').value.trim() || '0466 597 400';
-      localStorage.setItem('pbr_driverSms', state.driverSms);
+      localStorage.setItem('dude_driverSms', state.driverSms);
       const msg = document.getElementById('driverSmsSavedMsg');
       msg.classList.remove('hidden');
       setTimeout(() => msg.classList.add('hidden'), 2000);
@@ -735,7 +767,7 @@
     document.getElementById('clearRunsBtn').addEventListener('click', () => {
       if (confirm('Clear all saved runs on this device?')) {
         state.runs = [];
-        localStorage.removeItem('pbr_runs');
+        localStorage.removeItem('dude_runs');
         renderRuns();
       }
     });
@@ -744,13 +776,13 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        localStorage.setItem('pbr_logo', reader.result);
+        localStorage.setItem('dude_logo', reader.result);
         loadLogo();
       };
       reader.readAsDataURL(file);
     });
     document.getElementById('resetLogoBtn').addEventListener('click', () => {
-      localStorage.removeItem('pbr_logo');
+      localStorage.removeItem('dude_logo');
       loadLogo();
     });
 
