@@ -31,7 +31,7 @@
           <h1 class="text-base font-extrabold leading-tight truncate text-slate-900">
             Down Under <span class="orange-text">Delivery Express</span>
           </h1>
-          <p class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase truncate">DUDE • South Australia</p>
+          <p class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase truncate">DUDE • Mon–Fri 9am–2pm</p>
         </div>
       </div>
       <div id="statusBadge" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -44,22 +44,81 @@
 
     <!-- CUSTOMER BOOKING VIEW -->
     <section id="bookView" class="space-y-4">
-      <div>
-        <h2 class="text-3xl font-black tracking-tight text-slate-900">Book a drop</h2>
-        <p class="text-base text-slate-600 mt-1">Type your stops below or upload a list. We’ll work out the price automatically.</p>
+
+      <!-- INTRO & QUICK CALL -->
+      <div class="card p-4 space-y-3">
+        <div>
+          <h2 class="text-2xl font-black tracking-tight text-slate-900">Hi, I'm Jack — local Northern Adelaide courier</h2>
+          <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">
+            I run <strong>DUDE (Down Under Delivery Express)</strong> out of Elizabeth Downs — no random app drivers, just one local operator handling your 20 kg pet food bags, shop orders, marketplace pickups, and trade parts from pickup straight to the door.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">🕘 Mon–Fri: 9:00 AM – 2:00 PM</span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">💳 Cash • Card • PayID</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <a href="tel:0466597400" class="text-center py-2.5 rounded-xl navy-bg text-white text-sm font-extrabold">
+            📞 Call Jack
+          </a>
+          <a href="sms:0466597400" class="text-center py-2.5 rounded-xl border-2 border-slate-800 bg-white text-slate-900 text-sm font-extrabold">
+            💬 Text Jack
+          </a>
+        </div>
       </div>
 
-      <!-- Policy banners -->
-      <div class="space-y-2">
-        <div class="px-3.5 py-2.5 rounded-xl bg-lime-100 border border-lime-300 text-lime-950 text-sm font-semibold">
-          Bulk Discount: 10% off 5–9 drops • 15% off 10+ drops
+      <!-- HOW IT WORKS & PRICE GUIDE -->
+      <div class="card p-4 space-y-3">
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-xs font-black text-slate-900">1. Book</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Type stops or upload list</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-xs font-black text-slate-900">2. Pay at Pickup</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Cash, Card or PayID</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-xs font-black text-slate-900">3. Delivered</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Straight to the door</div>
+          </div>
         </div>
-        <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm font-semibold">
-          Pay at Pickup: Paid upfront when collected.
+
+        <div class="pt-2 border-t border-slate-100 text-xs text-slate-700 space-y-1">
+          <div class="font-extrabold text-slate-900 uppercase tracking-wider text-[11px]">Prices at a Glance</div>
+          <div>• <strong>Local drops from $12</strong> (0–5 km, up to 20 kg bag included)</div>
+          <div>• <strong>Extra heavy bags (20 kg+):</strong> +$4 each • <strong>Bulky / trade:</strong> +$7</div>
+          <div>• <strong>Bulk Discounts:</strong> 10% off 5–9 drops • 15% off 10+ drops</div>
         </div>
-        <div id="fullWarning" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm font-semibold">
-          Currently full — next run opens shortly. You can still send a booking request below.
+      </div>
+
+      <!-- SERVICE AREA & MINIMUMS -->
+      <div class="card p-4 space-y-2.5">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Where We Pick Up & Deliver</div>
+        <div class="space-y-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
+            <div class="font-extrabold">Core Local Hub — No Minimum ($12+ single drops)</div>
+            <div class="mt-0.5">Elizabeth Downs, Elizabeth, Munno Para, Smithfield, Andrews Farm, Blakeview & Craigmore.</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950">
+            <div class="font-extrabold">Gawler & Angle Vale — 3-Drop Minimum ($36+)</div>
+            <div class="mt-0.5">Or happy to squeeze in a single drop if I'm already out that way.</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800">
+            <div class="font-extrabold">Virginia, Riverlea, One Tree Hill & Salisbury — 5-Drop Minimum</div>
+            <div class="mt-0.5">Single deliveries <em>from</em> our Core Hub to these areas are always welcome.</div>
+          </div>
         </div>
+      </div>
+
+      <div id="fullWarning" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm font-semibold">
+        Currently full — next run opens shortly. You can still send a booking request below.
+      </div>
+
+      <!-- BOOKING FORM HEADER -->
+      <div class="pt-2">
+        <h3 class="text-2xl font-black tracking-tight text-slate-900">Book a drop</h3>
+        <p class="text-sm text-slate-600 mt-0.5">Type your stops below or upload a list. We’ll work out the price automatically.</p>
       </div>
 
       <!-- Step 1: Pickup & Drop-offs -->
@@ -78,14 +137,13 @@
         <div class="pt-3 border-t border-slate-200 space-y-3">
           <div>
             <label class="block text-sm font-bold text-slate-800 mb-1.5">Where is it going? (Type a stop)</label>
-            <input id="dropoffInput" type="text" placeholder="e.g. Kapunda SA or local address"
+            <input id="dropoffInput" type="text" placeholder="e.g. Gawler SA or local address"
               class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-slate-800" />
           </div>
 
           <input id="stopNoteInput" type="text" placeholder="Optional note (e.g. 2x 20kg Black Hawk, leave on porch)"
             class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800" />
 
-          <!-- TWO SIMPLE, CLEAR CHOICES -->
           <div class="space-y-2.5 pt-1">
             <button id="addStopBtn" type="button"
               class="w-full py-3.5 rounded-xl navy-bg text-white text-base font-extrabold active:scale-[0.99] transition shadow-sm">
@@ -107,7 +165,6 @@
 
           <p id="routeStatus" class="text-sm font-semibold hidden"></p>
 
-          <!-- Collapsible Manual Zone Fallback -->
           <div class="pt-1 text-center">
             <button id="toggleZonesBtn" type="button" class="text-xs font-semibold text-slate-500 underline">
               Or pick zone manually
@@ -135,10 +192,8 @@
           </div>
         </div>
 
-        <!-- Added Stops List -->
         <div id="stopsListWrap" class="space-y-2 pt-1"></div>
 
-        <!-- Map -->
         <div class="pt-1">
           <div id="map"></div>
         </div>
@@ -166,7 +221,6 @@
           </button>
         </div>
 
-        <!-- Extra Heavy Bags Counter -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="text-sm font-extrabold text-slate-900">Extra heavy bags (20 kg+)</div>
@@ -200,7 +254,8 @@
         <div class="flex items-end justify-between gap-2">
           <div>
             <div class="text-xs font-semibold uppercase tracking-wider text-slate-300">Estimated Total (Pay at Pickup)</div>
-            <div id="fareSummary" class="text-xs text-slate-300 mt-0.5">Add at least 1 drop-off above</div>
+            <div class="text-[11px] text-slate-400">Cash, Card (Tap to Pay) or PayID</div>
+            <div id="fareSummary" class="text-xs text-slate-300 mt-1">Add at least 1 drop-off above</div>
             <div id="extraBagLine" class="text-xs font-semibold text-amber-300 mt-0.5 hidden"></div>
             <div id="discountLine" class="text-xs font-bold text-lime-300 mt-0.5 hidden"></div>
           </div>
@@ -554,7 +609,7 @@
         `Timing: ${run.timing}`,
         run.discountPct > 0 ? `Bulk Discount: ${run.discountPct}% off` : null,
         run.notes ? `Notes: ${run.notes}` : null,
-        `TOTAL: $${run.total.toFixed(2)} (PAY AT PICKUP)`
+        `TOTAL: $${run.total.toFixed(2)} (PAY AT PICKUP - Cash/Card/PayID)`
       ].filter(Boolean).join('\n');
       return `sms:${cleanNum}?body=${encodeURIComponent(msg)}`;
     }
